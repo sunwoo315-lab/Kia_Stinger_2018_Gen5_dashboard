@@ -624,6 +624,10 @@ Veloster N 대시보드(`reikop/veloster-n-dashboard`)의 `05-performance`·`01-
       - 값이 아직 높으면 그 눈금 아래로는 내려가지 않는다(값 3500이면 3600 유지).
       - 단위 시험 갱신: 200 단위 상승/1분 유지/1분마다 역순 감소(5000→4800→…→3000), SPEED 100·20, BOOST 0.5·0.1, `shown()` 완만 추종.
     - **21차 시안 — 드라이브 모드 이름 표시(스팅어 기준, 영어)**: F1 상단 칩을 숫자(`드라이브 5`)에서 **모드 이름(영어)**으로 바꿨다(`f1DriveLabel`). 매핑: `1` COMFORT, `2` ECO, `3` SPORT, `4` CUSTOM, `5` SMART. **1~5가 아닌 값(0·15 등)이 들어오면 직전 유효값(1~5)을 유지**한다(`f1DriveCode`). 한 번도 유효값을 못 받았으면 `—`. 표시 예: `드라이브 SMART`. (사용자가 준 스팅어 기준 표이며, 0x84FA 상위 니블의 이름은 실차 로그로 확정된 적은 없다 — 12-29·30 로그 값 0/1/2/4/5/15.)
+    - **22차 시안 — 시계 테마에서 설정으로 나갈 길 추가**:
+      - `Theme.CLOCK` 페이지에 `PAGE_SIG`(설정) 추가 → 하단 탭 `시계·주행·DPF·설정` 4개. 시계 테마에서 설정(신호 확인 화면)으로 가서 `테마` 단추로 다른 테마로 나갈 수 있다(이전에는 시계 테마에 설정 진입이 없어 시계 테마에 갇혔다). 자동 화면 순환 대상은 그대로 `주행↔DPF`(설정은 순환하지 않음).
+      - **부팅 시 테마**: 하드 재부팅과 일반 재부팅을 앱에서 구분할 수 없어(둘 다 같은 부팅 훅·같은 `State.theme` 복원) 마지막 선택 테마를 유지한다. 초기값(저장 없음)은 분석 테마다. 시계·F1 테마에서도 설정(시계=설정 탭, F1=설정 버튼)을 거쳐 테마를 바꿀 수 있다.
+      - 시험: CoreTest clock 4페이지·설정 탭, ThemeShot 시계 설정→테마 변경→분석, 재시작 시 마지막 테마 유지.
     - **20차 시안 — F1 상단에도 날짜·요일 추가**: F1 상단 시각(`HH:mm`) 오른쪽에 `2026-12-30 (수)` 형식의 **년도·날짜·요일**(12px)을 붙였다. 시계 테마에만 넣고 F1 상단엔 빠져 있던 것을 사용자 지적으로 추가.
     - **19차 시안 — 주행정보 + 평균연비·소모연료량 합치기**: 가운데 타일 줄의 마지막 타일을 **226px로 넓혀**(나머지 5타일은 102.4px) 안을 좌우 2열로 나눴다. **왼쪽 = 주행정보(주행거리 위 / 주행시간 아래)**, **오른쪽 = 평균연비 위 / 소모연료량 아래**(`eco`, `used`). 이전에는 마지막 타일에 주행거리/주행시간만 있었고 평균연비·소모연료량은 F1 화면에 없었다.
     - **18차 시안 — 락업 표기 2줄·확대**: 오른쪽 위 락업을 `락업 ON` 한 줄(18px)에서 **`락업` 라벨(12px, 위) / `ON·OFF` 값(26px, 아래, ON이면 초록)** 2줄로 바꿨다. GEAR 박스 구성: 왼쪽 기어 84px | 오른쪽 위 `락업 / ON` | 오른쪽 아래 `순간분사량 / 100 cc/m`.
@@ -641,9 +645,9 @@ Veloster N 대시보드(`reikop/veloster-n-dashboard`)의 `05-performance`·`01-
 - **자동 화면**: `AutoShow.Next` 인터페이스에 `cycles(int page)` 추가(기본 true). 분석 테마는 기존 그대로 `ORDER={0,1,2,3}`·4인자 tick 보존. F1은 한 화면(`PAGE_F1_DRIVE`만 순환, `nextAuto`는 같은 페이지), 시계는 `PAGE_DRIVE↔PAGE_DPF`. 테마에 신호 확인(설정) 페이지가 없는 F1/시계는 10초 대기 경로가 없어 켜져 있으면 곧바로 순환(부팅 후). 순환 대상이 아닌 페이지(시계ページ·설정)에 있으면 테마의 첫 순환 페이지로 간다.
 - **버그 수정(개발 중 발견)**: (1) F1 바늘이 `g.rect` 사각형이라 큰 흰 상자가 되던 것 → `g.path` 선. (2) F1/시계 값 없을 때 `"null °C"` 문자열이 붙던 것 → `vtxt()`(없으면 `—`). (3) 시계의 `초` 글자가 초 숫자와 겹치던 것 → x좌표 분리. (4) 테마 바꾸기 조건식 중복 정리. (5) `AutoShow.tick`이 테마 순환의 첫 호출에서 현재 페이지가 유효한 순환 페이지여도 `first`(0)로 되돌리던 것 → `next.cycles(tab)`일 때 유지(설정 페이지/시계 페이지처럼 순환 밖일 때만 `first`). (6) `Ui`의 `String.join` 대신 `join()`(Android API17 호환).
 - **시험**: CoreTest **1229 checks, 0 failed**(테마 시험 56개 추가: 키·이름·폴백, 분석/F1/시계 페이지·탭·첫페이지·indexOf, 자동순환 대상/다음/autoFirst(F1 단일 페이지·시계 주행↔DPF), State 저장/로드/폴백, 테마별 Next 위임). 로그 재생(`replay.ps1`) **487 checks, 0 failed**(21개 파일).
-- **화면 렌더 확인**: 새 PC 하니스 `app/pc/com/stinger/dashboard/ThemeShot.java`(실제 `DashView`+`Ui`로 분석/F1/시계 화면을 그려 PNG로 남기고 글자 겹침·화면 넘침을 센다): **133 checks, 0 failed, 0 layout problems**, 빠진 글자 없음. F1 게이지(정차·주행·재생·신호없음·가변 눈금 RPM 4000/5000·SPEED 180/200·부스트 그래프), F1 설정, 시계·시계 주행·DPF, 분석 5탭, 자동 순환을 실제로 그려 확인했다. `F1Scale` 단위 시험(3000→3200에 4000, 4200에 5000, 60초 유지 후 복귀, 속도 120→140→180→200) 포함.
+- **화면 렌더 확인**: 새 PC 하니스 `app/pc/com/stinger/dashboard/ThemeShot.java`(실제 `DashView`+`Ui`로 분석/F1/시계 화면을 그려 PNG로 남기고 글자 겹침·화면 넘침을 센다): **140 checks, 0 failed, 0 layout problems**, 빠진 글자 없음. F1 게이지(정차·주행·재생·신호없음·가변 눈금 RPM 4000/5000·SPEED 180/200·부스트 그래프), F1 설정, 시계·시계 주행·DPF, 분석 5탭, 자동 순환을 실제로 그려 확인했다. `F1Scale` 단위 시험(3000→3200에 4000, 4200에 5000, 60초 유지 후 복귀, 속도 120→140→180→200) 포함.
 - **PC 하니스 정리**: `pc/android`에 없던 `android.bluetooth.*`·`android.hardware.usb.*`·`PendingIntent`·`AssetManager`·`Bitmap/BitmapFactory`·`provider.Settings`·`view.ViewGroup`·`os.Bundle` 등 가짜 클래스를 추가하고 `pc/android/content/Context.java`(USB_SERVICE·getAssets·stopService·sendBroadcast·getPackageName·unregisterReceiver)·`Intent`(setPackage·getIntExtra·getParcelableExtra·getBooleanExtra)·`IntentFilter`(기본 생성자·setPriority)·`Path`(reset·addCircle·Direction)·`Canvas`(drawBitmap·drawColor·clipPath)·`Paint`(FILTER_BITMAP_FLAG)·`BluetoothAdapter`(enable 등)·`UsbInterface`(getId)·`UsbDeviceConnection`(getRawDescriptors)·`Service`(START_NOT_STICKY)·`Activity`(finish·onDestroy)·`BroadcastReceiver`(abortBroadcast 등)를 보완했다. 이제 `pctest.ps1` 소스가 컴파일된다. 다만 **PcTest 본문은 아직 실패한다**: v3.4 B안(시동 ON 중 OBD 미연결 60초 종료) 때문에 시험 중 `Core`가 앱을 끝내고, PcTest가 기대하는 `ask` 단추가 `signals()`에 없고(연결 페이지로 이동됨) 등 하니스가 오래된 부분은 이번 범위 밖이다. 테마 렌더는 `ThemeShot`으로 확인한다.
-- **버전**: versionCode 33 / versionName 3.4.8. APK SHA-256 `687192D197E6292C029C0F8B361BFF73493E8A59212B36EE6FC6609E5B13E6F2`.
+- **버전**: versionCode 33 / versionName 3.4.8. APK SHA-256 `53F74F0BB986760A1E26A22D65138B1CF408DA4C017AB124202FD56C66AC4100`.
 - **빌드 참고**: `build.ps1`은 UTF-8 BOM이 있어야 Windows PowerShell 5.1이 한글 주석을 UTF-8로 읽는다(BOM이 없으면 CP949로 읽혀 주석 줄 끝 바이트가 다음 줄을 삼켜 두 번째 javac가 조용히 건너뛰고 `classes.dex`가 없다고 jar가 실패한다). BOM을 지우지 않는다.
 - `UI_PLAN.md`는 수정하지 않았다. 부팅 훅·로그 스크립트·차량 로그·펌웨어·지도·서명키는 건드리지 않았고 저장소에 넣지 않는다. **사용자 OK 전에는 git/GitHub에 올리지 않는다.**
 
@@ -889,13 +893,13 @@ Veloster N 대시보드(`reikop/veloster-n-dashboard`)의 `05-performance`·`01-
 ## 4. 빌드 결과
 
 - 명령: `powershell -ExecutionPolicy Bypass -File app\build.ps1`
-- CoreTest: **1229 checks, 0 failed** (v3.4.8 테마 시험 56개 추가), 로그 재생(`replay.ps1`): **487 checks, 0 failed** (21개 파일), 테마 화면 렌더(`ThemeShot`): **133 checks, 0 failed, 0 layout problems**
+- CoreTest: **1232 checks, 0 failed** (v3.4.8 테마 시험 59개 추가), 로그 재생(`replay.ps1`): **487 checks, 0 failed** (21개 파일), 테마 화면 렌더(`ThemeShot`): **140 checks, 0 failed, 0 layout problems**
 - APK: `stinger-dashboard/dashboard.apk` (= `app/out/dashboard.apk`)
 - 버전: versionCode 33, versionName 3.4.8, 서명 키 기존 `app/signing/dashboard.keystore` 그대로
-- SHA-256: `687192D197E6292C029C0F8B361BFF73493E8A59212B36EE6FC6609E5B13E6F2` (MD5 `A1E52F624F0F04874C07BFE93D611892`)
+- SHA-256: `53F74F0BB986760A1E26A22D65138B1CF408DA4C017AB124202FD56C66AC4100` (MD5 `098858A47A96191A5B82339379F81936`)
 - 빌드마다 SHA-256이 달라진다(두 빌드를 풀어 비교: `classes.dex`·`MANIFEST.MF`·`.SF`·`.RSA` 바이트는 같고 zip 항목 시각만 다름). 해시는 최종 파일 기준으로 적는다.
 - `E:\dashboard.apk`(SD카드)에 v3.4.8을 넣었다(사용자 OK 후). GitHub `main`·`double-obd`에 v3.4.8을 push했고 release `v3.4.8` 생성·APK 업로드(이후 수정 시 release 에셋도 교체). 이전 v3.4.7은 `dashboard-v3.4.7-E-backup.apk`로 백업(이전 v3.4.6 파일은 `C:\Users\sunwoo\AppData\Local\Temp\opencode\dashboard-v3.4.6-E-backup.apk`로 백업). `E:\stinger_log.sh`는 v3.3 그대로이고 최종 `E:\stinger_hook.sh`(SHA-256 `68A610CE…`)도 변경 없음. GitHub `main`·`double-obd`에 v3.4.7을 올렸다.
-- `pctest.ps1`은 v3.4.8에서 `pc/android` 가짜 클래스를 보완해 컴파일된다. 다만 PcTest 본문은 v3.4 B안(60초 종료)과 오래된 `ask` 단추 기대 때문에 아직 통과하지 못한다. 테마 화면은 `ThemeShot`(실제 Ui로 렌더, 133 checks 통과)으로 확인한다. `build.ps1`은 CoreTest와 APK 빌드만 한다.
+- `pctest.ps1`은 v3.4.8에서 `pc/android` 가짜 클래스를 보완해 컴파일된다. 다만 PcTest 본문은 v3.4 B안(60초 종료)과 오래된 `ask` 단추 기대 때문에 아직 통과하지 못한다. 테마 화면은 `ThemeShot`(실제 Ui로 렌더, 140 checks 통과)으로 확인한다. `build.ps1`은 CoreTest와 APK 빌드만 한다.
 
 ---
 

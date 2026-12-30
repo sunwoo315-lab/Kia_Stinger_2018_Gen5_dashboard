@@ -1895,14 +1895,17 @@ public class CoreTest {
 
         // 시계 테마: 시계·주행·DPF 3페이지
         int[] c = Theme.pages(Theme.CLOCK);
-        is("clock 3 pages", 3, c.length);
+        is("clock 4 pages", 4, c.length);
         is("clock page0 clock", Theme.PAGE_CLOCK, c[0]);
         is("clock page1 drive", Theme.PAGE_DRIVE, c[1]);
         is("clock page2 dpf", Theme.PAGE_DPF, c[2]);
-        is("clock tabs 3", 3, Theme.tabs(Theme.CLOCK).length);
+        is("clock page3 sig", Theme.PAGE_SIG, c[3]);
+        is("clock tabs 4", 4, Theme.tabs(Theme.CLOCK).length);
         is("clock tab0 시계", "시계", Theme.tabs(Theme.CLOCK)[0]);
+        is("clock tab3 설정", "설정", Theme.tabs(Theme.CLOCK)[3]);
         is("clock first clock page", Theme.PAGE_CLOCK, Theme.first(Theme.CLOCK));
-        is("clock has no sig", -1, Theme.indexOf(Theme.CLOCK, Theme.PAGE_SIG));
+        is("clock has sig", 3, Theme.indexOf(Theme.CLOCK, Theme.PAGE_SIG));
+        is("clock sig not cycled", false, Theme.cycles(Theme.CLOCK, Theme.PAGE_SIG));
 
         // 자동 화면 순환 대상/다음 페이지
         is("auto analyze drive cycles", true, Theme.cycles(Theme.ANALYZE, Theme.PAGE_DRIVE));

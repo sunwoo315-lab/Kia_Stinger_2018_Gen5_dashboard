@@ -394,8 +394,15 @@ public final class ThemeShot {
         draw("t_clock_drive");
         tap("tab:" + Theme.PAGE_DPF);
         draw("t_clock_dpf");
-        ok("clock has 3 tabs", ui().has("tab:" + Theme.PAGE_CLOCK) && ui().has("tab:" + Theme.PAGE_DRIVE)
-            && ui().has("tab:" + Theme.PAGE_DPF) && !ui().has("tab:" + Theme.PAGE_ECO));
+        ok("clock has 4 tabs", ui().has("tab:" + Theme.PAGE_CLOCK) && ui().has("tab:" + Theme.PAGE_DRIVE)
+            && ui().has("tab:" + Theme.PAGE_DPF) && ui().has("tab:" + Theme.PAGE_SIG) && !ui().has("tab:" + Theme.PAGE_ECO));
+        // 시계 테마에서 설정(신호 확인)으로 가서 테마를 바꿔 다른 테마로 나온다
+        tap("tab:" + Theme.PAGE_SIG);
+        draw("t_clock_settings");
+        ok("clock settings opens signals with theme button", shows("연료") && ui().has("theme"));
+        tap("theme"); // clock → analyze
+        ok("clock settings theme button leaves to analyze", Theme.ANALYZE.equals(core().model.s.theme));
+        draw("t_clock_left");
 
         // ---- 테마 순환: 분석 → F1, 시계→분석 직접 지정
         core().model.s.theme = Theme.ANALYZE;
@@ -468,6 +475,24 @@ public final class ThemeShot {
         ui().act("tab:" + Theme.PAGE_CLOCK);
         draw("t_clock_none");
 
+        // ---- 앱 재시작(재부팅) 시 초기 화면은 분석 테마
+        core().model.s.theme = Theme.CLOCK;
+
+        // ---- 앱 재시작(부팅) 시에는 마지막 선택한 테마가 유지된다(부팅 종류를 구분할 수 없으므로)
+        core().model.s.theme = Theme.CLOCK;
+        core().saveNow();
+        Loop.run(300);
+        Field fOne = Core.class.getDeclaredField("one");
+        fOne.setAccessible(true);
+        fOne.set(null, null);
+        act = null;
+        MainActivity.front = false;
+        // 저장 상태를 그대로 다시 읽는다(State.theme = clock)
+        act = new MainActivity();
+        act.onCreate(new Bundle());
+        act.onResume();
+        draw(null);
+        ok("restart keeps last selected theme", Theme.CLOCK.equals(core().model.s.theme));
         for (String s : layout) System.out.println("LAYOUT " + s);
         System.out.println("missing glyphs " + Typeface.missing);
         System.out.println(checks + " checks, " + failed + " failed, " + layout.size() + " layout problems");

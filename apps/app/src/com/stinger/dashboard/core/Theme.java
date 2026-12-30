@@ -4,7 +4,7 @@ package com.stinger.dashboard.core;
  * 화면 테마(페이지 구성). Android를 쓰지 않는다.
  * - ANALYZE: 기존 5페이지(주행·DPF·에코·타이어·배터리·신호 확인)
  * - F1:      주행+DPF 한 화면(게이지). 하단 탭바 없이 화면을 꽉 채우고, 구석의 설정 버튼으로 신호 확인 화면을 연다.
- * - CLOCK:   시계·주행·DPF 3페이지
+ * - CLOCK:   시계·주행·DPF·설정 4페이지(설정에서 테마를 바꿔 다른 테마로 나간다)
  */
 public final class Theme {
     public static final String ANALYZE = "analyze", F1 = "f1", CLOCK = "clock";
@@ -18,12 +18,12 @@ public final class Theme {
     private static final int[][] PAGES = {
         {PAGE_DRIVE, PAGE_DPF, PAGE_ECO, PAGE_TYRE, PAGE_SIG},
         {PAGE_F1_DRIVE, PAGE_SIG},
-        {PAGE_CLOCK, PAGE_DRIVE, PAGE_DPF}
+        {PAGE_CLOCK, PAGE_DRIVE, PAGE_DPF, PAGE_SIG}
     };
     private static final String[][] TABS = {
         {"주행", "DPF", "에코", "타이어·배터리", "신호 확인"},
         {"게이지", "설정"},
-        {"시계", "주행", "DPF"}
+        {"시계", "주행", "DPF", "설정"}
     };
 
     private Theme() {}
