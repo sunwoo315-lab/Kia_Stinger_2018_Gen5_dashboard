@@ -710,6 +710,8 @@ Veloster N 대시보드(`reikop/veloster-n-dashboard`)의 `05-performance`·`01-
   - 오른쪽 끝이 `지금`, 왼쪽이 `3분 전` — 새 표본이 들어오면 왼쪽으로 흐른다(`f1TraceX`). 0.5초마다 한 점, 3분 = **360점**(`f1TrSpd`·`f1TrRpm`·`f1TrLoad`·`f1TrTq` 각 360 float, 약 5.6KB).
   - 윗줄 왼쪽 `속도`(시안)·현재 값·`최대 N · 평균 M`, 가운데 `부하 N%`(흰색)·`토크 N Nm`(초록), 오른쪽 `RPM`(노랑)·현재 값·`최대 N · 평균 M`. 현재 값은 가장 새 표본(오른쪽 끝)과 같다. 왼쪽 눈금(위 최대·가운데 0·아래 최대), 격자(가로 4칸·세로 6칸), 가운데 축, 아래 `3분 전`·`1:30 전`·`지금`.
 - **3번(다이노, `PAGE_F1_DYNO=8`)**: 다이노 그래프. x = 회전수(0~6000 rpm, 1000 단위 눈금), 왼쪽 y = **마력(PS)**, 오른쪽 y = **토크(Nm)**.
+  - **실제 표본이 없으면 샘플 데이터(`F1_DY_S_RPM`·`F1_DY_S_TQ`, 20점 1000~4500 rpm)를 그린다.** 2.2 디젤 개략 곡선(최대 토크 441 Nm @ 1750 rpm, 최대 마력 202 PS @ 3900 rpm)을 시안(마력)·노랑(토크) 선+점으로 보여 주고, 가운데 제목은 `샘플 데이터`, 아래 타일도 샘플 값(부하 86%·토크 441 Nm·마력 202 PS)을 채운다.
+  - 실제 표본이 하나라도 생기면 샘플 대신 실측 산점도와 `최근 10분` 제목·타일의 현재 값으로 바뀐다.
   - 1초마다 한 점, **10분 = 600점**(`f1DyRpm[600]`·`f1DyTq[600]`·`f1DyPw[600]`, 약 7.2KB 링 버퍼). 10분이 지나면 오래된 점부터 밀려난다.
   - 왼쪽 위에 **`최대 마력 N PS @ R rpm`**(시안)·**`최대 토크 N Nm @ R rpm`**(노랑) — 최근 10분 창의 최대값.
   - 데이터는 `ctq`(크랭크 토크 Nm)와 `rpm`. 마력 = 토크 × 회전수 ÷ 7023 (PS, 1 PS = 75 kgf·m/s; `Ui.f1Hp`).
@@ -718,9 +720,9 @@ Veloster N 대시보드(`reikop/veloster-n-dashboard`)의 `05-performance`·`01-
 - **테마 페이지 (`core/Theme.java`)**: `PAGES[F1] = {PAGE_F1_DRIVE(5), PAGE_F1_TRACE(6), PAGE_F1_DYNO(8), PAGE_SIG(4)}`, 탭 이름 `{"게이지", "추이", "다이노", "설정"}`. 기존 `PAGE_F1_DPF(6)`는 `PAGE_F1_TRACE(6)`로 이름을 바꿔 쓴다.
   - 자동 화면: F1은 게이지 → 추이 → 다이노 → 게이지(`cycles` 셋 다 true, `nextAuto`).
 - **맨 위 왼쪽 `F1` 버튼 (`Ui.f1Top`→`f1NextPage`)**: 1→2(추이)→3(다이노)→1. 오른쪽 위 `설정` 버튼은 세 페이지 모두 그대로.
-- **시험**: CoreTest **1257 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**, ThemeShot **187 checks, 0 failed, 0 layout problems**.
-  - ThemeShot 새 시험: `f1 trace has speed and rpm charts`, `f1 trace has time labels`, `f1 trace stats max/avg speed/rpm`(360점 직접 채움), `f1 trace header load and torque`(부하·토크 현재 값 표시), `f1 trace x flows right to left`·`oldest at left`(`f1TraceX`), `f1 dyno page has axes`, `f1 dyno max power`(192 PS @ 3000 rpm), `f1 dyno max torque`(450 Nm @ 3000 rpm), `f1 hp formula`, `f1 trace/dyno buffers small`, `f1 F1 button goes to page 2/3`, `f1 F1 button wraps to gauge`, 자동 F1 `drive to trace`/`trace to dyno`/`dyno back to drive`, `t_f1_p2_trace`·`t_f1_p2_trace_fill`·`t_f1_p3_dyno`·`t_f1_p3_dyno_fill`·`t_f1_p2_none`·`t_f1_p3_none` 렌더.
-- **버전**: versionName 3.4.11 / versionCode 36 유지(같은 배포본 v3.4.11을 다시 빌드해 릴리스 에셋을 교체). APK **183,894 bytes**, SHA-256 `8F07920D3A08F032D0AC0062F4EE3C511CCFCDB2ABCD6D98CC3CF91A971A3387` (MD5 `80003D01ECDC8DCEB3BF12369CF5FE0E`). 로컬 `dashboard.apk`, `E:\dashboard.apk`와 GitHub release `v3.4.11` 에셋에 넣었다.
+- **시험**: CoreTest **1257 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**, ThemeShot **188 checks, 0 failed, 0 layout problems**.
+  - ThemeShot 새 시험: `f1 trace has speed and rpm charts`, `f1 trace has time labels`, `f1 trace stats max/avg speed/rpm`(360점 직접 채움), `f1 trace header load and torque`(부하·토크 현재 값 표시), `f1 trace x flows right to left`·`oldest at left`(`f1TraceX`), `f1 dyno page has axes`, `f1 dyno sample data`(샘플 곡선 202 PS @ 3900 rpm·441 Nm @ 1750 rpm), `f1 dyno max power`(192 PS @ 3000 rpm), `f1 dyno max torque`(450 Nm @ 3000 rpm), `f1 dyno real data replaces sample`(실측이 생기면 `최근 10분`), `f1 hp formula`, `f1 trace/dyno buffers small`, `f1 F1 button goes to page 2/3`, `f1 F1 button wraps to gauge`, 자동 F1 `drive to trace`/`trace to dyno`/`dyno back to drive`, `t_f1_p2_trace`·`t_f1_p2_trace_fill`·`t_f1_p3_dyno`·`t_f1_p3_dyno_fill`·`t_f1_p2_none`·`t_f1_p3_none` 렌더.
+- **버전**: versionName 3.4.11 / versionCode 36 유지(같은 배포본 v3.4.11을 다시 빌드해 릴리스 에셋을 교체). APK **184,402 bytes**, SHA-256 `496AFD176C4DD53D567A984EDB6575F5D295464B029DD9E82A871685D06F238E` (MD5 `C81D18AE100DEA9D6B9CA62B53498203`). 로컬 `dashboard.apk`, `E:\dashboard.apk`와 GitHub release `v3.4.11` 에셋에 넣었다.
 
 ## 1. 무엇을 바꿨나 (요약)
 

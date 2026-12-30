@@ -35,7 +35,7 @@ final class Ui {
     private static final String[] TAB = {"주행", "DPF", "에코", "타이어·배터리", "신호 확인"};
     private static final int ON = 1, OFF = 2, GO = 4, BOLD = 8, BIG = 16;
     private static final String NO_ENGINE = "내비가 엔진 신호를 보내지 않아 OBD 어댑터가 필요합니다 (신호 확인 → 연결)";
-    private static final String VERSION = "3.4.11";
+    private static final String VERSION = "3.4.12";
 
     private final Core core;
     private final Model m;
@@ -836,6 +836,10 @@ final class Ui {
     private int f1DyHead, f1DyN;
     private long f1DyAt;
 
+    /** 샘플 다이노(2.2 디젤 개략 곡선, 1000~4500 rpm): 실제 표본이 아직 없을 때 빈 그래프 대신 보여 준다. */
+    private static final float[] F1_DY_S_RPM = {1000, 1100, 1200, 1300, 1400, 1500, 1600, 1750, 2000, 2250, 2500, 2750, 3000, 3250, 3500, 3750, 3900, 4000, 4250, 4500};
+    private static final float[] F1_DY_S_TQ = {180, 225, 275, 325, 370, 405, 425, 441, 441, 441, 441, 441, 428, 405, 382, 370, 364, 350, 328, 303};
+
     /** 마력(PS) = 토크(Nm) × 회전수 ÷ 7023 (1 PS = 75 kgf·m/s = 735.5 W). */
     static float f1Hp(double tq, double rpm) { return (float) (tq * rpm / 7023.0); }
 
@@ -1103,12 +1107,21 @@ final class Ui {
             if (Float.isNaN(maxT) || tt > maxT) { maxT = tt; rpmT = f1DyRpm[idx]; }
             if (Float.isNaN(maxP) || pp > maxP) { maxP = pp; rpmP = f1DyRpm[idx]; }
         }
+        // 실제 표본이 하나도 없으면(버퍼가 비었거나 전부 NaN) 샘플 곡선을 보여 준다.
+        boolean sample = Float.isNaN(maxT);
+        if (sample) {
+            for (int i = 0; i < F1_DY_S_RPM.length; i++) {
+                float rr = F1_DY_S_RPM[i], tt = F1_DY_S_TQ[i], pp = f1Hp(tt, rr);
+                if (Float.isNaN(maxT) || tt > maxT) { maxT = tt; rpmT = rr; }
+                if (Float.isNaN(maxP) || pp > maxP) { maxP = pp; rpmP = rr; }
+            }
+        }
         float hiT = f1NiceHi(maxT, 100f, 100f, 600f), hiP = f1NiceHi(maxP, 40f, 20f, 400f);
         float x = 16, y = 54, w = 768, h = 296;
         g.rect(x, y, w, h, 12, F1_PANEL);
         g.frame(x, y, w, h, 12, F1_EDGE);
         g.text("마력 (PS)", x + 16, y + 22, 13, F1_CYAN, true, Gx.LEFT, 120);
-        g.text("최근 10분", x + w / 2, y + 22, 12, F1_DIM, false, Gx.CENTER, 120);
+        g.text(sample ? "샘플 데이터" : "최근 10분", x + w / 2, y + 22, 12, F1_DIM, false, Gx.CENTER, 120);
         g.text("토크 (Nm)", x + w - 16, y + 22, 13, F1_AMBER, true, Gx.RIGHT, 120);
         if (Float.isNaN(maxT)) {
             g.text("최대 마력 — · 최대 토크 —", x + 16, y + 48, 15, F1_DIM, false, Gx.LEFT, 420);
@@ -1128,23 +1141,43 @@ final class Ui {
             g.text(Fmt.dec(hiP * i / 4f, 0), px0 - 6, yy + 4, 10, F1_CYAN, false, Gx.RIGHT, 44);
             g.text(Fmt.dec(hiT * i / 4f, 0), px1 + 6, yy + 4, 10, F1_AMBER, false, Gx.LEFT, 44);
         }
-        // 산점도: 마력(시안) · 토크(노랑), 최근 10분 창
-        for (int k = 0; k < n; k++) {
-            int idx = (f1DyHead - 1 - k + F1_DY_N * 2) % F1_DY_N;
-            float tt = f1DyTq[idx], pp = f1DyPw[idx], r0 = f1DyRpm[idx];
-            if (Float.isNaN(tt)) continue;
-            float px = px0 + pw * Math.min(1f, Math.max(0f, r0 / 6000f));
-            float yt = py1 - ph * Math.min(1f, Math.max(0f, tt / hiT));
-            float yp = py1 - ph * Math.min(1f, Math.max(0f, pp / hiP));
-            g.rect(px - 1.2f, yp - 1.2f, 2.4f, 2.4f, 0, F1_CYAN);
-            g.rect(px - 1.2f, yt - 1.2f, 2.4f, 2.4f, 0, F1_AMBER);
+        if (sample) {
+            // 샘플 곡선: 마력(시안) · 토크(노랑) 선 + 점
+            Path pT = new Path(), pP = new Path();
+            for (int i = 0; i < F1_DY_S_RPM.length; i++) {
+                float px = px0 + pw * Math.min(1f, Math.max(0f, F1_DY_S_RPM[i] / 6000f));
+                float yt = py1 - ph * Math.min(1f, Math.max(0f, F1_DY_S_TQ[i] / hiT));
+                float yp = py1 - ph * Math.min(1f, Math.max(0f, f1Hp(F1_DY_S_TQ[i], F1_DY_S_RPM[i]) / hiP));
+                if (i == 0) { pT.moveTo(px, yt); pP.moveTo(px, yp); } else { pT.lineTo(px, yt); pP.lineTo(px, yp); }
+            }
+            g.path(pT, 2.4f, F1_AMBER);
+            g.path(pP, 2.4f, F1_CYAN);
+            for (int i = 0; i < F1_DY_S_RPM.length; i++) {
+                float px = px0 + pw * Math.min(1f, Math.max(0f, F1_DY_S_RPM[i] / 6000f));
+                float yt = py1 - ph * Math.min(1f, Math.max(0f, F1_DY_S_TQ[i] / hiT));
+                float yp = py1 - ph * Math.min(1f, Math.max(0f, f1Hp(F1_DY_S_TQ[i], F1_DY_S_RPM[i]) / hiP));
+                g.rect(px - 1.8f, yp - 1.8f, 3.6f, 3.6f, 0, F1_CYAN);
+                g.rect(px - 1.8f, yt - 1.8f, 3.6f, 3.6f, 0, F1_AMBER);
+            }
+        } else {
+            // 산점도: 마력(시안) · 토크(노랑), 최근 10분 창
+            for (int k = 0; k < n; k++) {
+                int idx = (f1DyHead - 1 - k + F1_DY_N * 2) % F1_DY_N;
+                float tt = f1DyTq[idx], pp = f1DyPw[idx], r0 = f1DyRpm[idx];
+                if (Float.isNaN(tt)) continue;
+                float px = px0 + pw * Math.min(1f, Math.max(0f, r0 / 6000f));
+                float yt = py1 - ph * Math.min(1f, Math.max(0f, tt / hiT));
+                float yp = py1 - ph * Math.min(1f, Math.max(0f, pp / hiP));
+                g.rect(px - 1.2f, yp - 1.2f, 2.4f, 2.4f, 0, F1_CYAN);
+                g.rect(px - 1.2f, yt - 1.2f, 2.4f, 2.4f, 0, F1_AMBER);
+            }
         }
-        // 아래 3타일: 현재 엔진 부하 · 토크 · 마력
+        // 아래 3타일: 현재 엔진 부하 · 토크 · 마력 (샘플 그래프일 때는 샘플 값)
         double rp = m.shown("rpm"), tc = m.shown("ctq");
         String hp = Double.isNaN(rp) || Double.isNaN(tc) ? null : Fmt.dec(f1Hp(tc, rp), 0);
-        f1Tile(16, 356, 252, 63, "엔진 부하", m.text("load"), "%", F1_CYAN);
-        f1Tile(274, 356, 252, 63, "토크", m.text("ctq"), "Nm", F1_AMBER);
-        f1Tile(532, 356, 252, 63, "마력", hp, "PS", F1_CYAN);
+        f1Tile(16, 356, 252, 63, "엔진 부하", sample ? Fmt.dec(86, 0) : m.text("load"), "%", F1_CYAN);
+        f1Tile(274, 356, 252, 63, "토크", sample ? Fmt.dec(maxT, 0) : m.text("ctq"), "Nm", F1_AMBER);
+        f1Tile(532, 356, 252, 63, "마력", sample ? Fmt.dec(maxP, 0) : hp, "PS", F1_CYAN);
     }
 
     /** 타이어 한 칸: 공기압(굵게) + 온도(작게)를 cx 가운데로 맞춰 그린다. */

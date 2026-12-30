@@ -199,9 +199,9 @@ public final class ThemeShot {
         tap("tab:" + Theme.PAGE_F1_DYNO);
         ok("f1 F1 button goes to page 3 (dyno)", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_DYNO)));
         draw("t_f1_p3_dyno");
-        ok("f1 dyno page has axes", shows("마력 (PS)") && shows("토크 (Nm)") && shows("최근 10분") && shows("엔진 부하"));
+        ok("f1 dyno page has axes", shows("마력 (PS)") && shows("토크 (Nm)") && shows("샘플 데이터") && shows("엔진 부하"));
         ok("f1 dyno page has rpm ticks", shows("1000") && shows("6000"));
-        ok("f1 dyno no data yet shows dashes", shows("최대 마력 — · 최대 토크 —"));
+        ok("f1 dyno sample data", shows("최대 마력 202 PS @ 3900 rpm") && shows("최대 토크 441 Nm @ 1750 rpm"));
         // 10분 창(600점)을 채워 최대 마력/토크와 그때의 rpm을 확인한다:
         // (2000rpm, 400Nm) = 113.9 PS, (3000rpm, 450Nm) = 192.2 PS → 최대 마력 192 PS @ 3000 rpm, 최대 토크 450 Nm @ 3000 rpm
         float[] dR = (float[]) getField(ui(), "f1DyRpm"), dT = (float[]) getField(ui(), "f1DyTq"), dP = (float[]) getField(ui(), "f1DyPw");
@@ -213,6 +213,7 @@ public final class ThemeShot {
         draw("t_f1_p3_dyno_fill");
         ok("f1 dyno max power", shows("최대 마력 192 PS @ 3000 rpm"));
         ok("f1 dyno max torque", shows("최대 토크 450 Nm @ 3000 rpm"));
+        ok("f1 dyno real data replaces sample", shows("최근 10분") && !shows("샘플 데이터"));
         ok("f1 hp formula", Math.abs(Ui.f1Hp(450, 3000) - 192.2f) < 0.2f);
         ok("f1 dyno window 600", Ui.F1_DY_N == 600 && dR.length == 600);
         // 10분을 넘으면 오래된 점부터 밀려난다(링 버퍼): 먼저 넣은 400Nm 점이 새 점들에 밀려 최대 토크가 450 그대로
