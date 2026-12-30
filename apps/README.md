@@ -6,7 +6,7 @@
 - 패키지: `com.stinger.dashboard`
 - 런처 액티비티: `com.stinger.dashboard.MainActivity`
 - 현재 릴리스: **v3.4.11 (versionCode 36)** — [`dashboard.apk`](dashboard.apk)
-- APK SHA-256: `8DFFA3636F54E8A1B1D4D2C549DBF6C9F99D8D6B050B0C24E0E56CD118F63A25`
+- APK SHA-256: `3B73F716EB4700C112035E0A1833953B2881FCE79F5522C3C16E42CFE2FC5E8B`
 - CoreTest: **1249 checks, 0 failed** (PC 계산 시험) — 응답 혼입·엿듣기·전체 CAN(0x316/0x329/0x492)·22xx 엿듣기 해독(2201A0 RPM·22ED29 황·22B002 전압/거리·22ED05 크랭크 토크·22ED03 촉매 온도 대체·22ED01/22E0F1 냉각수·22ED01 MAP/부스트·페달·22ED03 EGT·22E001 엔진오일 대체)·22ED01 d5 레일압·d7 공기량(rpm)·d18 연료량(rpm)·22ED94 d4/d5/d6 예비(v3.4.5)·d19 bv 제외·22ED05 d31 해석 보류(v3.4.6)·turbo 삭제·oil CAN 0x492 통일·UI 페이지 분류(v3.4.7)·멀티 테마(분석/F1/시계)·F1 가변 눈금·그래프(부스트·차압·배터리·공기량)(v3.4.8)·연료 시간 기준 필터·부스트 +2.0 bar·F1 차압 가변 눈금·ATMA 60초 재시도(v3.4.9)·`22ED05` d22 기어·원문 상한 뒤 `obd msg`(v3.4.10)·상세 로그 10분 제한(v3.4.11)·F1 2페이지 그래프 한 열(v3.4.11)·공존 무송신(ATCFC0 필수·주기 무송신 엿보기·SNIFF 고정)·UI 강화(UiFx)·자동 화면(AutoShow)·출처 대체·연비 끊김 제외·하루 CSV·시동 중 OBD 미연결 60초 종료 시험 포함
 - 로그 재생 시험: 실제 `sig_*.csv` 21개 **487 checks, 0 failed** (`app/replay.ps1`; 12-30 v3.4.3 공존 세션 포함)
 

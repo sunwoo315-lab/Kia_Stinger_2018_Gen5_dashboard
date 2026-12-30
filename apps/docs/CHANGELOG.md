@@ -700,7 +700,7 @@ Veloster N 대시보드(`reikop/veloster-n-dashboard`)의 `05-performance`·`01-
 그래프의 **min/max 라벨을 빼고** 그 자리까지 그래프를 키운다. (그림 시안에서 2번 페이지의 GEAR 박스는 1번과 같은 자리·같은 모양으로 남아 있다.)
 
 - **2번 페이지 구성**:
-  - 왼쪽 위: **RPM 원형 게이지**(가변 눈금). 숫자 옆 `rpm` 단위와 `최대 3` 글자를 빼고 숫자를 게이지 가운데로, 아래에 `×1000` 만 둔다. 오른쪽 위: **SPEED 원형 게이지**(가변 눈금). 숫자 옆 `km/h`(중복)를 빼고 숫자를 가운데로, 아래 줄에 `km/h` 만 둔다(`최대 100` 삭제). 1번·2번 페이지 공통.
+  - 왼쪽 위: **RPM 원형 게이지**(가변 눈금). 숫자 옆 `rpm` 단위와 `최대 3` 글자를 빼고 숫자를 게이지 가운데로, 아래에 `×1000` 만 둔다. 오른쪽 위: **SPEED 원형 게이지**(가변 눈금). 숫자 옆 `km/h`(중복)를 빼고 숫자를 가운데로, 아래 줄에 `km/h` 만 둔다(`최대 100` 삭제). 두 게이지는 카드에 **꽉 차게** 키웠다(원호 반지름 86→98, 중심 y 154→162, 제목 16→18px, 값 40/44→48px, 단위·원호 끝 눈금 12→13px, `f1Gauge` 공용). 1번·2번 페이지 공통.
   - 가운데 위: **GEAR 박스** — 1번 페이지는 그대로(116), 2번 페이지는 **높이를 줄여 90**(기어 70px). 오른쪽은 두 줄: 윗줄 **`락업 ON`**, 아랫줄 **`순간분사량 100 cc/m`** (라벨+값 한 줄, 가운데 정렬, `f1GearLine`). `f1GearBox(compact)`.
   - 가운데 아래 한 열 (`276, w=248`): `BOOST`(150) → `공기량`(219) → `차압`(288) → `배터리`(357), **네 그래프 높이 모두 62** 로 똑같이, 간격 7, 세로로 차례로. 마지막 배터리 카드가 **419(화면 맨 아래, 왼쪽 DPF·오른쪽 타이어 카드와 같은 선)** 에서 끝나 **하단 빈칸이 없다**. 네 그래프 모두 **min/max 라벨 없음**(`ticks=false`)이고, 라벨을 뺀 자리까지 그래프를 키운다(위 21 + 그래프 + 아래 3).
   - 왼쪽 아래: 1번 페이지 타일 순서 그대로 **미션오일 · 냉각수 · 흡기온/외기온** 작은 타일 3개(252, 높이 64 — 라벨·값 모두 타일 **가운데 정렬**) + 맨 아래 **DPF 2×2**(322, 높이 97 — `DPF 잔량`/`온도`/`재생 후 주행`/`DPF 황`).
@@ -713,7 +713,7 @@ Veloster N 대시보드(`reikop/veloster-n-dashboard`)의 `05-performance`·`01-
 - **설정 버튼**: F1 1번·2번 페이지 모두 오른쪽 위 `설정` (`tab:PAGE_SIG`) 버튼이 그대로 있다(2번 페이지에서도 오른쪽 위에 보인다). 설정 페이지의 `← 게이지` 는 1번 페이지로 돌아간다.
 - **시험**: CoreTest **1249 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**, ThemeShot **173 checks, 0 failed, 0 layout problems**.
   - ThemeShot 새 시험: `f1 F1 button goes to page 2`, `f1 page2 keeps gear box`, `f1 page2 keeps gauges`, `f1 page2 graphs in one column below gear`(`col4`+`gearAboveGraphs`+`graphGapEven`), `f1 page2 no min/max labels`, `f1 page2 left column`, `f1 page2 right column`, `f1 page2 has F1 button back`, `f1 page2 F1 button back to gauge`, `f1 page2 shows values`, `t_f1_p2_go`·`t_f1_p2_go2`·`t_f1_p2_none` 렌더, 자동 F1 `drive to graphs`/`graphs back to drive`.
-- **버전**: versionName 3.4.11 / versionCode 36 유지(같은 배포본 v3.4.11을 다시 빌드해 릴리스 에셋을 교체). APK **181,181 bytes**, SHA-256 `8DFFA3636F54E8A1B1D4D2C549DBF6C9F99D8D6B050B0C24E0E56CD118F63A25` (MD5 `BBE3C16A4EF412C5DE4AF1A798E01463`). 로컬 `dashboard.apk`, `E:\dashboard.apk`(이전 파일은 임시 `dashboard-f1p2-E-backup.apk`로 백업)와 GitHub release `v3.4.11` 에셋에 넣었다.
+- **버전**: versionName 3.4.11 / versionCode 36 유지(같은 배포본 v3.4.11을 다시 빌드해 릴리스 에셋을 교체). APK **181,201 bytes**, SHA-256 `3B73F716EB4700C112035E0A1833953B2881FCE79F5522C3C16E42CFE2FC5E8B` (MD5 `BCCDD15ADE70BC7D7CF9D64C01D2AFCD`). 로컬 `dashboard.apk`, `E:\dashboard.apk`(이전 파일은 임시 `dashboard-f1p2-E-backup.apk`로 백업)와 GitHub release `v3.4.11` 에셋에 넣었다.
 
 ## 1. 무엇을 바꿨나 (요약)
 

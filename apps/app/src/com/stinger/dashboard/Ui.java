@@ -839,20 +839,14 @@ final class Ui {
         // 왼쪽 타코미터
         g.rect(16, 54, 252, 192, 12, F1_PANEL);
         g.frame(16, 54, 252, 192, 12, F1_EDGE);
-        f1ArcGauge(142, 154, 86, 72, "0", Fmt.num(f1Rpm.max / 1000.0), rpm / rpmMaxF, new int[]{F1_CYAN, F1_AMBER, F1_RED});
-        g.text("RPM", 142, 118, 16, F1_DIM, true, Gx.CENTER, 160);
-        g.val(m.text("rpm"), null, 142, 188, 40, 16, F1_INK, Gx.CENTER, 150);
-        g.text("×1000", 142, 212, 12, F1_DIM, false, Gx.CENTER, 170);
+        f1Gauge(142, "RPM", m.text("rpm"), "×1000", "0", Fmt.num(f1Rpm.max / 1000.0), rpm / rpmMaxF);
         // 가운데: GEAR 박스(위로) + 그 아래 BOOST 그래프
         f1GearBox(false);
         f1BoostGraph(276, 176, 248, 70, bv);
         // 오른쪽 속도 게이지
         g.rect(532, 54, 252, 192, 12, F1_PANEL);
         g.frame(532, 54, 252, 192, 12, F1_EDGE);
-        f1ArcGauge(658, 154, 86, 72, "0", "" + f1Spd.max, spd / spdMaxF, new int[]{F1_CYAN, F1_AMBER, F1_RED});
-        g.text("SPEED", 658, 118, 16, F1_DIM, true, Gx.CENTER, 160);
-        g.val(m.text("spd"), null, 658, 188, 44, 16, F1_INK, Gx.CENTER, 160);
-        g.text("km/h", 658, 212, 12, F1_DIM, false, Gx.CENTER, 180);
+        f1Gauge(658, "SPEED", m.text("spd"), "km/h", "0", "" + f1Spd.max, spd / spdMaxF);
         // 아래: 스탯 타일 5개 + 마지막 넓은 타일(주행정보 왼쪽 / 평균연비·소모연료량 오른쪽 2단)
         float tripW = 226f, tw = (768 - tripW - 30) / 5f;
         for (int i = 0; i < 6; i++) {
@@ -967,10 +961,7 @@ final class Ui {
         // 왼쪽 타코미터(1번 페이지 그대로)
         g.rect(16, 54, 252, 192, 12, F1_PANEL);
         g.frame(16, 54, 252, 192, 12, F1_EDGE);
-        f1ArcGauge(142, 154, 86, 72, "0", Fmt.num(f1Rpm.max / 1000.0), rpm / rpmMaxF, new int[]{F1_CYAN, F1_AMBER, F1_RED});
-        g.text("RPM", 142, 118, 16, F1_DIM, true, Gx.CENTER, 160);
-        g.val(m.text("rpm"), null, 142, 188, 40, 16, F1_INK, Gx.CENTER, 150);
-        g.text("×1000", 142, 212, 12, F1_DIM, false, Gx.CENTER, 170);
+        f1Gauge(142, "RPM", m.text("rpm"), "×1000", "0", Fmt.num(f1Rpm.max / 1000.0), rpm / rpmMaxF);
         // 가운데 위: GEAR 박스(1번 페이지 모양을 2번 페이지에서는 높이만 줄여 90)
         f1GearBox(true);
         // 가운데 한 열: GEAR 박스 아래로 BOOST → 공기량 → 차압 → 배터리, 네 그래프 높이를 똑같이(50) 한다
@@ -982,10 +973,7 @@ final class Ui {
         // 오른쪽 속도 게이지(1번 페이지 그대로)
         g.rect(532, 54, 252, 192, 12, F1_PANEL);
         g.frame(532, 54, 252, 192, 12, F1_EDGE);
-        f1ArcGauge(658, 154, 86, 72, "0", "" + f1Spd.max, spd / spdMaxF, new int[]{F1_CYAN, F1_AMBER, F1_RED});
-        g.text("SPEED", 658, 118, 16, F1_DIM, true, Gx.CENTER, 160);
-        g.val(m.text("spd"), null, 658, 188, 44, 16, F1_INK, Gx.CENTER, 160);
-        g.text("km/h", 658, 212, 12, F1_DIM, false, Gx.CENTER, 180);
+        f1Gauge(658, "SPEED", m.text("spd"), "km/h", "0", "" + f1Spd.max, spd / spdMaxF);
         // 왼쪽 아래: 미션오일 · 냉각수 · 흡기온/외기온 (작은 타일 3개, 1번 페이지 타일 순서 그대로)
         float tw = (252 - 12) / 3f;
         f1SmallTile(16, 252, tw, 64, "미션오일", m.text("atf"), "°C", F1_CYAN);
@@ -1324,6 +1312,17 @@ final class Ui {
         g.text(rg ? "● DPF REGEN" : "● SYSTEM OK", 595, 31, 13, rg ? F1_INK : F1_GREEN, true, Gx.CENTER, 98);
     }
 
+    /**
+     * F1 원형 게이지 한 벌(1번·2번 페이지 공용): 카드 252×192(54..246)에 꽉 차게.
+     * 원호 r=98·중심 y=162(위 여백 7), 제목 18px(y=116), 값 48px(y=202), 단위 13px(y=224).
+     */
+    private void f1Gauge(float cx, String title, String value, String unit, String lo, String hi, float frac) {
+        f1ArcGauge(cx, 162, 98, 82, lo, hi, frac, new int[]{F1_CYAN, F1_AMBER, F1_RED});
+        g.text(title, cx, 116, 18, F1_DIM, true, Gx.CENTER, 170);
+        g.val(value, null, cx, 204, 48, 16, F1_INK, Gx.CENTER, 176);
+        g.text(unit, cx, 227, 13, F1_DIM, false, Gx.CENTER, 170);
+    }
+
     /** 원형 게이지. 48개 짧은 원호 조각으로 그리고, 바늘은 가는 선(g.path)으로 그린다. */
     private void f1ArcGauge(float cx, float cy, float r, float inner, String lo, String hi, float frac, int[] cols) {
         frac = Float.isNaN(frac) ? 0 : Math.max(0, Math.min(1, frac));
@@ -1339,8 +1338,8 @@ final class Ui {
         // 라벨(원호 양 끝 바깥쪽)
         double la = Math.toRadians(140), ra = Math.toRadians(40);
         float off = r + bw + 11;
-        g.text(lo, cx + (float) Math.cos(la) * off, cy + (float) Math.sin(la) * off, 12, F1_DIM, false, Gx.CENTER, 46);
-        g.text(hi, cx + (float) Math.cos(ra) * off, cy + (float) Math.sin(ra) * off, 12, F1_DIM, false, Gx.CENTER, 46);
+        g.text(lo, cx + (float) Math.cos(la) * off, cy + (float) Math.sin(la) * off, 13, F1_DIM, false, Gx.CENTER, 46);
+        g.text(hi, cx + (float) Math.cos(ra) * off, cy + (float) Math.sin(ra) * off, 13, F1_DIM, false, Gx.CENTER, 46);
         // 바늘: 원호의 1/3 지점(중심보다 위)에서 짧게. 가운데 숫자와 겹치지 않게 바깥 테두리 쪽에만 그린다.
         double na = Math.toRadians(140 + frac * 260);
         Path p = new Path();
