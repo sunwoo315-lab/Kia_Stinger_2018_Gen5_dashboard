@@ -1,7 +1,7 @@
 # 실차 로그 검증 결과 (2026-12-28)
 
 대상: 2018 Kia Stinger 2.2 디젤, LGE `koecn` 5세대 내비 (Android 4.2.2)
-앱: v3.4.10 (versionCode 35) · 블루투스 Vgate iCar Pro 2S / USB OBDLink EX (1·2장 실차 데이터는 v2.0 로그 기준)
+앱: v3.4.11 (versionCode 36) · 블루투스 Vgate iCar Pro 2S / USB OBDLink EX (1·2장 실차 데이터는 v2.0 로그 기준)
 
 > 차량 주행 로그 원본(CSV, `sig_*.csv`, `hook.log`, `usb_grant.log`)은 저장소에 포함하지 않습니다.
 > 아래는 로그에서 확인한 사실과 남은 과제만 정리한 것입니다.
@@ -219,6 +219,12 @@
 - **저녁 실측**: rail 최대 1696.8 bar(2668rpm), boost 1.716 bar, `ctq` 437.647 Nm, flow 29.282 L/h, `maf` 134.269 g/s(d[7]=255 포화 17표본 추가, 합계 38), dp 145.9 hPa, soot 3.88→7.38 g.
 - **개선**: `obd raw` 12000줄 상한 도달(20:48:51, ~100초) 뒤 완성 OBD 응답을 `obd msg <CMD> <HEX>`로 key별 1초 1개·최대 30000줄 기록(`ObdLink.logCompactMsg`, CAN 송신 없음).
 - **시험**: CoreTest **1241 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**(21개 파일), ThemeShot **154 checks, 0 failed, 0 layout problems**. `README.md` 0zg절 참고.
+
+## 3-22. v3.4.11 상세 로그 10분 제한 (2026-12-30)
+
+- **SD 부하**: 주행 CSV 50분≈0.4MB, 하루 sig≈5.9MB, SD 여유 19.6GB, 120초 증분 복사 → 부하 작음.
+- **변경**: `obd raw`/`obd msg`만 연결당 첫 raw 줄부터 10분 제한(`ObdLink.DETAIL_MS=600000`), 도달 시 1줄 기록 후 상세 기록 중단. 주행 CSV·이벤트·sniff 고정 유지. 연결 새로 맺으면 10분 다시 셈.
+- **시험**: CoreTest 1241·로그 재생 487·ThemeShot 154 모두 0 failed. `README.md` 0zh절 참고.
 
 ## 3-8. 아래는 v2.0 로그에서 남은 문제 (참고)
 

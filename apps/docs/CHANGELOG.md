@@ -1,7 +1,7 @@
 # 스팅어 대시보드 앱 변경 기록
 
 대상: `apps/app` (원래 로컬 작업 경로: `stinger-dashboard\app`)
-마지막 빌드: v3.4.10 (versionCode 35), 2026-12-30
+마지막 빌드: v3.4.11 (versionCode 36), 2026-12-30
 
 이 문서는 앱 작업 이력과 OBD 요청표·제약을 기록한 것이다(저장소에서는 `apps/docs/CHANGELOG.md`).
 SD카드로 주행 기록을 옮기는 방법은 [`../sd-card/README.md`](../sd-card/README.md), 실차 검증 요약은 [`VEHICLE_TEST.md`](VEHICLE_TEST.md)에 있다.
@@ -685,6 +685,14 @@ Veloster N 대시보드(`reikop/veloster-n-dashboard`)의 `05-performance`·`01-
 - **시험**: CoreTest **1241 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**(21개 파일), ThemeShot **154 checks, 0 failed, 0 layout problems**.
 - **버전**: versionCode 35 / versionName 3.4.10. APK SHA-256 `731BE83CA50650C686C168B33BCCA68D8E253D880DBA960B656754B76ACB858B`(MD5 `2949F966EB93F1C7C4D593133C4DFA47`). 로컬 `dashboard.apk`, `E:\dashboard.apk`에 넣었다(이전 E: v3.4.9 파일은 임시 `dashboard-v3.4.9-E-backup.apk`로 백업). 부팅 훅·로그 스크립트 변경 없음.
 
+## 0zh. v3.4.11 상세 로그 10분 제한 (versionCode 36, 2026-12-30)
+
+- **로그/SD 부하 실측**: 주행 CSV는 2초 1행(약 283B/행)이라 50분 주행이 약 0.4MB, 하루 `sig_20261230.csv` 전체가 약 5.9MB, `E:\StingerDash` 전체(이전 로그 포함) 13.1MB였다. SD 여유는 19.6GB이고 `stinger_log.sh`는 120초마다 새로 늘어난 부분만 4KB 블록으로 덧붙여 복사한다. SD 쓰기 부하는 크지 않다.
+- **상세 로그만 연결당 10분 제한**: `obd raw`/`obd msg`(원문·완성 메시지 요약) 기록은 첫 raw 줄부터 10분(`ObdLink.DETAIL_MS=600000`)까지만 남긴다. 도달하면 `obd 상세 로그 10분 제한 도달 → 이 연결의 원문/요약 기록 중단` 한 줄을 남기고 상세 기록만 멈춘다. 10분 안에서도 raw 12000줄 상한 뒤에는 v3.4.10의 `obd msg`(key별 1초 1개, 최대 30000줄)로 이어간다.
+- **유지되는 것**: 주행 CSV(에코·연료·DPF·고장 진단용, 부하 매우 작음), `obd sniff`/연결·ATMA 이벤트 로그, sniff 고정·공존 규칙, `obd msg` 외 다른 동작은 그대로다. 연결이 새로 맺어지면 10분을 다시 센다.
+- **시험**: CoreTest **1241 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**(21개 파일), ThemeShot **154 checks, 0 failed, 0 layout problems**.
+- **버전**: versionCode 36 / versionName 3.4.11. APK SHA-256 `3698960BC00055639C3B39536BDFC5F310F2C9A6528073578C2F981473984DCD`(MD5 `ED2459E52113CE78AC7EC62639B68578`). 로컬 `dashboard.apk`, `E:\dashboard.apk`에 넣었다(이전 E: v3.4.10 파일은 임시 `dashboard-v3.4.10-E-backup.apk`로 백업). 부팅 훅·로그 스크립트 변경 없음.
+
 ## 1. 무엇을 바꿨나 (요약)
 
 ### 배경
@@ -927,12 +935,12 @@ Veloster N 대시보드(`reikop/veloster-n-dashboard`)의 `05-performance`·`01-
 ## 4. 빌드 결과
 
 - 명령: `powershell -ExecutionPolicy Bypass -File app\build.ps1`
-- CoreTest: **1241 checks, 0 failed**, 로그 재생(`replay.ps1`): **487 checks, 0 failed** (21개 파일), 테마 화면 렌더(`ThemeShot`): **154 checks, 0 failed, 0 layout problems** (v3.4.10은 ObdLink 로그 보강만이라 시험 수 변화 없음)
+- CoreTest: **1241 checks, 0 failed**, 로그 재생(`replay.ps1`): **487 checks, 0 failed** (21개 파일), 테마 화면 렌더(`ThemeShot`): **154 checks, 0 failed, 0 layout problems** (v3.4.11은 ObdLink 상세 로그 시간 제한만)
 - APK: `stinger-dashboard/dashboard.apk` (= `app/out/dashboard.apk`)
-- 버전: versionCode 35, versionName 3.4.10, 서명 키 기존 `app/signing/dashboard.keystore` 그대로
-- SHA-256: `731BE83CA50650C686C168B33BCCA68D8E253D880DBA960B656754B76ACB858B` (MD5 `2949F966EB93F1C7C4D593133C4DFA47`)
+- 버전: versionCode 36, versionName 3.4.11, 서명 키 기존 `app/signing/dashboard.keystore` 그대로
+- SHA-256: `3698960BC00055639C3B39536BDFC5F310F2C9A6528073578C2F981473984DCD` (MD5 `ED2459E52113CE78AC7EC62639B68578`)
 - 빌드마다 SHA-256이 달라진다(두 빌드를 풀어 비교: `classes.dex`·`MANIFEST.MF`·`.SF`·`.RSA` 바이트는 같고 zip 항목 시각만 다름). 해시는 최종 파일 기준으로 적는다.
-- `E:\dashboard.apk`(SD카드)에 v3.4.10을 넣었다. GitHub `main`·`double-obd`에 v3.4.10을 push하고 release `v3.4.10`에 APK를 올렸다. 이전 E: v3.4.9 파일은 `C:\Users\sunwoo\AppData\Local\Temp\opencode\dashboard-v3.4.9-E-backup.apk`로 백업. `E:\stinger_log.sh`는 v3.3 그대로이고 최종 `E:\stinger_hook.sh`(SHA-256 `68A610CE…`)도 변경 없음.
+- `E:\dashboard.apk`(SD카드)에 v3.4.11을 넣었다. GitHub `main`·`double-obd`에 v3.4.11을 push하고 release `v3.4.11`에 APK를 올렸다. 이전 E: v3.4.10 파일은 `C:\Users\sunwoo\AppData\Local\Temp\opencode\dashboard-v3.4.10-E-backup.apk`로 백업. `E:\stinger_log.sh`는 v3.3 그대로이고 최종 `E:\stinger_hook.sh`(SHA-256 `68A610CE…`)도 변경 없음.
 - `pctest.ps1`은 v3.4.8에서 `pc/android` 가짜 클래스를 보완해 컴파일된다. 다만 PcTest 본문은 v3.4 B안(60초 종료)과 오래된 `ask` 단추 기대 때문에 아직 통과하지 못한다. 테마 화면은 `ThemeShot`(실제 Ui로 렌더, 154 checks 통과)으로 확인한다. `build.ps1`은 CoreTest와 APK 빌드만 한다.
 
 ---

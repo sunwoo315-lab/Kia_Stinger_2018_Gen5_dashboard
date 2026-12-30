@@ -138,6 +138,10 @@ final class ObdLink implements Elm.Pipe {
     private static final long MSG_MS = 1000;
     private int msgLines;
     private final Map<Integer, Long> msgAt = new HashMap<Integer, Long>();
+    /** v3.4.11: 연결당 상세 원문/요약 로그(detail) 시간 제한 10분. 주행 CSV와 이벤트 로그는 계속 남는다. */
+    private static final long DETAIL_MS = 600000;
+    private long detailAt = -1;
+    private boolean detailCapped;
     /** 일반 CAN 신호(0x000~0x7FF)를 UI로 넘기는 최소 간격(ms). 초당 수십~수백 프레임을 25Hz로 줄인다. */
     private static final long CAN_MS = 40;
     private final long[] canAt = new long[0x800];
@@ -163,6 +167,8 @@ final class ObdLink implements Elm.Pipe {
         rawCapped = false;
         msgLines = 0;
         msgAt.clear();
+        detailAt = -1;
+        detailCapped = false;
         tpmsValidLogged = false;
         sniffCount = 0;
         sniffDrops = 0;
@@ -871,7 +877,17 @@ final class ObdLink implements Elm.Pipe {
     }
 
     private void logRawLine(String line) {
-        if (rawSniff && rawLines < RAW_MAX && Sniffer.isRawLine(line)) {
+        if (!rawSniff) return;
+        long now = SystemClock.elapsedRealtime();
+        if (detailAt < 0) detailAt = now;
+        if (now - detailAt >= DETAIL_MS) {
+            if (!detailCapped) {
+                detailCapped = true;
+                notifyLine("obd 상세 로그 10분 제한 도달 → 이 연결의 원문/요약 기록 중단");
+            }
+            return;
+        }
+        if (rawLines < RAW_MAX && Sniffer.isRawLine(line)) {
             rawLines++;
             notifyLine("obd raw " + clip(line.trim(), 160));
             if (rawLines == RAW_MAX && !rawCapped) {
@@ -887,7 +903,13 @@ final class ObdLink implements Elm.Pipe {
      * 끝나 고부하 구간이 사라진 문제를 보완한다(raw 프레임 재조립 없이 완성 데이터만 기록).
      */
     private void logCompactMsg(Sniffer.Msg m, long t) {
-        if (!rawSniff || !rawCapped || m.key < 0x800 || msgLines >= MSG_MAX) return;
+        if (!rawSniff || !rawCapped || detailCapped || m.key < 0x800 || msgLines >= MSG_MAX) return;
+        if (detailAt < 0) detailAt = t;
+        if (t - detailAt >= DETAIL_MS) {
+            detailCapped = true;
+            notifyLine("obd 상세 로그 10분 제한 도달 → 이 연결의 원문/요약 기록 중단");
+            return;
+        }
         Long last = msgAt.get(m.key);
         if (last != null && t - last < MSG_MS) return;
         msgAt.put(m.key, t);

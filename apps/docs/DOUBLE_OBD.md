@@ -196,3 +196,11 @@ v2.0 실차 로그 예:
 - **저녁 실측**: rail 최대 1696.8 bar, boost 1.716 bar, flow 29.282 L/h, `maf` 134.269 g/s(d[7]=255 포화 17표본 추가, 합계 38), dp 145.9 hPa, soot 3.88→7.38 g.
 - **시험**: CoreTest **1241 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**, ThemeShot **154 checks, 0 failed**. `README.md` 0zg절 참고.
 
+- **시험**: CoreTest **1241 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**(21개 파일). `README.md` 0zg절 참고.
+
+## v3.4.11 상세 로그 10분 제한 (2026-12-30) — SD 부하 점검
+
+- **SD 부하**: 주행 CSV 2초 1행(≈283B/행, 50분≈0.4MB), 하루 sig≈5.9MB, `E:\StingerDash` 13.1MB, SD 여유 19.6GB. `stinger_log.sh` 120초마다 새 부분만 덧붙임 → 부하 작음.
+- **변경**: `obd raw`/`obd msg` 상세 로그만 연결당 첫 raw 줄부터 10분(`ObdLink.DETAIL_MS=600000`) 제한. 도달 시 `obd 상세 로그 10분 제한 도달 → 이 연결의 원문/요약 기록 중단` 1줄. 10분 안에서도 raw 12000줄 뒤 `obd msg`(1초/key, 최대 30000줄).
+- **유지**: 주행 CSV(전체 주행), 이벤트 로그, sniff 고정 규칙. 연결 새로 맺으면 10분 다시 셈.
+- **시험**: CoreTest 1241·로그 재생 487·ThemeShot 154 모두 0 failed. `README.md` 0zh절 참고.

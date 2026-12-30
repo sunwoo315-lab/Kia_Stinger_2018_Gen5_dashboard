@@ -24,7 +24,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\rom\build\Build-Rom.ps1 `
 - 순정 `upgrade.lgk`, `Stinger_Navigation.ver` 원본 (복구용, 최소 2곳에 보관)
 - 개조 ROM: `upgrade.lgk`, `Stinger_Navigation.ver`
 - SD 부팅 훅: `stinger_hook.sh` (V2 권장)
-- 대시보드 앱: [`apps/dashboard.apk`](apps/dashboard.apk) (v3.4.10, 직접 빌드하려면 [`apps/README.md`](apps/README.md))
+- 대시보드 앱: [`apps/dashboard.apk`](apps/dashboard.apk) (v3.4.11, 직접 빌드하려면 [`apps/README.md`](apps/README.md))
 - 상시 꽂혀 있는 차량용 SD 카드 (지도 데이터 포함)
 
 ## 2. SD 카드 레이아웃 (실차 확인됨)
