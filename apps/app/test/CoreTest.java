@@ -733,8 +733,10 @@ public class CoreTest {
             if (act == SniffRetry.STOP) break;
         }
         is("periodic drops capped", SniffRetry.MAX * 2, periodic);
-        is("stop not ready", false, r.ready(Long.MAX_VALUE / 8));
-        // STOP 뒤 reset()해야 다시 시작한다
+        // v3.4.9: STOP은 영구 중단이 아니라 60초 무송신 대기 뒤 다시 시도한다
+        is("stop waits", false, r.ready(t + SniffRetry.STOP_WAIT_MS - 1));
+        is("stop retries later", true, r.ready(t + SniffRetry.STOP_WAIT_MS));
+        // STOP 뒤 reset()하면 바로 다시 시작한다
         r.reset();
         is("reset after stop widens", false, r.narrow());
         is("reset after stop ready", true, r.ready(0));
@@ -2519,6 +2521,46 @@ public class CoreTest {
         eq("v347 oil 0x492 00 none", Double.NaN, m.shown("oil"));
     }
 
+    /** v3.4.9: 12-30 오후 로그에서 찾은 연료 잔량 고주파 출렁임(시간 기준 0.5 L/분 제한)과 SniffRetry 60초 재시도. */
+    static void v349() {
+        Model f = new Model();
+        byte[] fu = new byte[5]; fu[4] = 110; // 55.0 L
+        f.frame(Obd.FUEL, fu, 1000);
+        eq("v349 fuel base", 55, f.shown("left"));
+        long t = 1000;
+        for (int i = 0; i < 20; i++) {
+            t += 500;
+            fu[4] = (byte) (i % 2 == 0 ? 118 : 102); // 59 L ↔ 51 L 출렁임
+            f.frame(Obd.FUEL, fu, t);
+        }
+        double v = f.shown("left");
+        is("v349 fuel high-rate jitter bounded", true, Math.abs(v - 55) <= 0.09 + 1e-9);
+        Model g = new Model();
+        byte[] a = new byte[5]; a[4] = 110;
+        byte[] b = new byte[5]; b[4] = 120; // +5 L, 0.5초 뒤
+        g.frame(Obd.FUEL, a, 1000);
+        g.frame(Obd.FUEL, b, 1500);
+        near("v349 fuel 0.5s step limited", 55 + (500 / 60000.0) * 0.5, g.shown("left"), 1e-6);
+        Model p = new Model();
+        p.frame(Obd.FUEL, a, 1000);
+        p.frame(Obd.FUEL, b, 61000);
+        eq("v349 fuel 60s step keeps 0.5L", 55.5, p.shown("left"));
+
+        SniffRetry r = new SniffRetry();
+        long rt = 1000;
+        int act = 0;
+        for (int i = 0; i < 6; i++) {
+            while (!r.ready(rt)) rt += 10;
+            r.started(rt, r.narrow() ? "7E8" : "7EX");
+            rt += 500;
+            act = r.drop(rt);
+        }
+        is("v349 retry sixth stops", SniffRetry.STOP, act);
+        is("v349 retry waits 60s", false, r.ready(rt + SniffRetry.STOP_WAIT_MS - 1));
+        is("v349 retry ready after 60s", true, r.ready(rt + SniffRetry.STOP_WAIT_MS));
+        is("v349 retry widens next cycle", false, r.narrow());
+    }
+
     public static void main(String[] a) throws Exception {
         drive();
         formulas();
@@ -2546,6 +2588,7 @@ public class CoreTest {
         v345();
         v346();
         v347();
+        v349();
         sniff();
         auto();
         theme();

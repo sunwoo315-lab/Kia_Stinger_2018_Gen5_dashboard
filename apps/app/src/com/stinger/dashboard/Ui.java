@@ -35,7 +35,7 @@ final class Ui {
     private static final String[] TAB = {"주행", "DPF", "에코", "타이어·배터리", "신호 확인"};
     private static final int ON = 1, OFF = 2, GO = 4, BOLD = 8, BIG = 16;
     private static final String NO_ENGINE = "내비가 엔진 신호를 보내지 않아 OBD 어댑터가 필요합니다 (신호 확인 → 연결)";
-    private static final String VERSION = "3.4.8";
+    private static final String VERSION = "3.4.9";
 
     private final Core core;
     private final Model m;
@@ -757,10 +757,11 @@ final class Ui {
         void reset() { max = base; shown = base; hold = 0; }
     }
 
-    /** RPM 3000부터 200 단위, SPEED 100부터 20 단위, BOOST 0.5 bar부터 0.1 단위(0.1 bar = 1). */
+    /** RPM 3000부터 200 단위, SPEED 100부터 20 단위, BOOST 0.5 bar부터 0.1 단위(0.1 bar = 1), 차압 60 hPa부터 20 단위. */
     private final F1Scale f1Rpm = new F1Scale(3000, 200, 5000);
     private final F1Scale f1Spd = new F1Scale(100, 20, 200);
     private final F1Scale f1Boost = new F1Scale(5, 1, 20);
+    private final F1Scale f1Dp = new F1Scale(60, 20, 300);
     private long f1ScaleAt;
     /** 부스트 그래프: 0.5초마다 한 점, 최근 30초. 차압·배터리·공기량 그래프: 0.5초마다 한 점, 최근 60초. */
     private final float[] f1BoostHist = new float[60], f1DpHist = new float[120];
@@ -824,7 +825,9 @@ final class Ui {
         float rpm = Double.isNaN(rv) ? 0 : (float) rv, spd = Double.isNaN(sv) ? 0 : (float) sv;
         f1BoostSample(bv, now);
         f1Boost.update(Double.isNaN(bv) ? Double.NaN : bv * 10.0, now);
-        f1DpSample(m.shown("dp"), now);
+        double dpv = m.shown("dp");
+        f1DpSample(dpv, now);
+        f1Dp.update(Double.isNaN(dpv) ? Double.NaN : dpv, now);
         f1BatSample(m.shown("bv"), m.shown("ba"), now);
         f1MafSample(m.shown("maf"), now);
         // 왼쪽 타코미터
@@ -939,7 +942,7 @@ final class Ui {
         g.text(Fmt.dec(hi, 0), gx0 + gw, y + h - 4, 9, F1_DIM, false, Gx.RIGHT, 22);
     }
 
-    /** 차압 그래프 카드: 0~60 hPa 최근 60초, 바닥에서 위로. */
+    /** 차압 그래프 카드: 0~가변 눈금(max 60→20 단위→300 hPa) 최근 60초, 바닥에서 위로. 12-30 오후 최대 171.8 hPa. */
     private void f1DpGraphBox(float x, float y, float w, float h) {
         g.rect(x, y, w, h, 12, F1_PANEL);
         g.frame(x, y, w, h, 12, F1_EDGE);
@@ -949,7 +952,7 @@ final class Ui {
         g.val(m.text("dp"), "hPa", x + w - 12, y + 24, 16, 11, col, Gx.RIGHT, 110);
         float gx0 = x + 12, gw = w - 24, gy0 = y + 32, gh = h - 56;
         g.rect(gx0, gy0, gw, gh, 4, F1_TRACK);
-        float hi = 60f;
+        float hi = f1Dp.max;
         int n = f1DpN;
         if (n > 0) {
             float step = gw / f1DpHist.length;
@@ -964,7 +967,7 @@ final class Ui {
             }
         }
         g.text("0", gx0, y + h - 5, 10, F1_DIM, false, Gx.LEFT, 18);
-        g.text("60", gx0 + gw, y + h - 5, 10, F1_DIM, false, Gx.RIGHT, 22);
+        g.text(Fmt.dec(hi, 0), gx0 + gw, y + h - 5, 10, F1_DIM, false, Gx.RIGHT, 22);
     }
 
     /**
@@ -1327,15 +1330,17 @@ final class Ui {
         }
         g.val(m.text("boost"), "bar", 768, 271, 38, 18, bInk, Gx.RIGHT, 220);
         g.rect(30, 285, 738, 14, 0, Gx.TRACK);
-        // 실차 최대 부스트 1.53 bar(010B MAP 1바이트 255 kPa 상한), 최저 -0.44 bar → 눈금을 −0.8~+1.6 bar로 맞춘다.
-        float zero = 30 + 246, bx = 30 + (float) ((Math.max(-0.8, Math.min(1.6, boostBar)) + 0.8) / 2.4 * 738);
+        // 실차 최대 부스트 1.757 bar(12-30 오후 ED01 d[25]·100% 부하), 010B 1바이트 상한 1.53 bar, 최저 -0.44 bar
+        // → 눈금을 −0.8~+2.0 bar로 맞춘다(v3.4.9, 이전 +1.6은 1.757을 잘랐다).
+        float bLo = -0.8f, bHi = 2.0f, bSpan = bHi - bLo;
+        float zero = 30 + 738 * (-bLo / bSpan), bx = 30 + (float) ((Math.max(bLo, Math.min(bHi, boostBar)) - bLo) / bSpan * 738);
         int bCol = Gx.FILL;
         if (!Double.isNaN(b)) {
             bCol = !fx ? (boostBar < 0 ? Gx.VAC : Gx.FILL) : boostBar < 0 ? Gx.VAC : bh >= UiFx.HOT_AT ? Gx.ACCENT : bh > 0 ? Gx.WARN : Gx.FILL;
         }
         if (fx) {
             // 잔상은 막대 색을 배경 쪽으로 어둡게 섞은 색
-            float gx2 = 30 + (float) ((Math.max(-0.8, Math.min(1.6, boostGhost)) + 0.8) / 2.4 * 738);
+            float gx2 = 30 + (float) ((Math.max(bLo, Math.min(bHi, boostGhost)) - bLo) / bSpan * 738);
             if (Math.abs(gx2 - bx) > 3) g.rect(Math.min(bx, gx2), 285, Math.abs(gx2 - bx), 14, 0, UiFx.mix(bCol, Gx.BG, .55));
         }
         if (!Double.isNaN(b)) {
@@ -1357,8 +1362,9 @@ final class Ui {
         g.val(m.text("maf"), "g/s", 108, 321, 18, 15, Gx.INK, Gx.LEFT, 140);
         g.text("−0.8", 30, 346, 16, Gx.DIM, false, Gx.LEFT, 50);
         g.text("0 (대기압)", zero, 346, 16, Gx.DIM, false, Gx.CENTER, 100);
-        g.text("+0.8", 30 + 492, 346, 16, Gx.DIM, false, Gx.CENTER, 50);
-        g.text("+1.6", 768, 346, 16, Gx.DIM, false, Gx.RIGHT, 50);
+        g.text("+0.8", 30 + 738 * (0.8f - bLo) / bSpan, 346, 16, Gx.DIM, false, Gx.CENTER, 50);
+        g.text("+1.6", 30 + 738 * (1.6f - bLo) / bSpan, 346, 16, Gx.DIM, false, Gx.CENTER, 50);
+        g.text("+2.0", 768, 346, 16, Gx.DIM, false, Gx.RIGHT, 50);
     }
 
     // ---- 에코

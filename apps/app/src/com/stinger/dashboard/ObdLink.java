@@ -1159,11 +1159,11 @@ final class ObdLink implements Elm.Pipe {
                     if (sniffDrops++ == 0 && act == SniffRetry.AGAIN) notifyLine("obd ▲ ATMA가 스스로 멈춤 → 쉬었다 다시 시작");
                     if (act == SniffRetry.NARROW) notifyLine("obd ▲ ATMA가 자꾸 멈춤(" + sniffDrops + "번) → 필터를 7E8로 좁힘");
                     else if (act == SniffRetry.STOP) {
-                        sniffUnsupported = true;
+                        // v3.4.9: 영구 무송신 대신 60초 뒤 ATMA ALL로 재시도한다(ELM 명령만, CAN 송신 없음).
                         e.monitorAbort();
-                        gate.silence();
-                        notifyLine("obd ▲ ATMA가 계속 멈춤(" + sniffDrops + "번) → 엿듣기 중단, 무송신 대기");
-                        setState(3, "연결됨 · 공존 대기(무송신)");
+                        notifyLine("obd ▲ ATMA가 계속 멈춤(" + sniffDrops + "번) → " + (SniffRetry.STOP_WAIT_MS / 1000) + "초 뒤 다시 시도(무송신)");
+                        sniffDrops = 0;
+                        setState(3, "연결됨 · 엿듣기 재시도 대기");
                     }
                 }
             }

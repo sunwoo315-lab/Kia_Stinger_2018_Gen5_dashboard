@@ -602,8 +602,10 @@ public final class Model {
     }
 
     /**
-     * 연료 잔량 새 표본(1분마다). 연료 센서는 정차 중에도 출렁여서(실차 로그: 0 km/h에서 19.5~26 L 변동)
-     * 정차 시 즉시 반영하지 않는다. 최근 5표본 중앙값을 쓰되 한 표본에 0.5 L(0.5 L 단위 1) 넘게 움직이지 않는다.
+     * 연료 잔량 새 표본. 연료 센서는 정차 중에도 출렁여서(실차 로그: 0 km/h에서 19.5~26 L 변동)
+     * 정차 시 즉시 반영하지 않는다. 최근 5표본 중앙값을 쓰되 **표본 수가 아니라 경과 시간**으로
+     * 0.5 L/분 이상 움직이지 않게 한다(v3.4.9). 엿듣기에서는 22B002가 1~2Hz로 들어와 표본당
+     * 0.5 L 제한이면 2초에 1.5 L씩 출렁였기 때문이다(12-30 오후 로그).
      * 시동을 껐다 켜거나 주유한 뒤처럼 5분 넘게 표본이 없었다가 오면 새 기준값으로 바로 맞춘다.
      */
     private void fuelSample(byte[] d, long t) {
@@ -611,6 +613,7 @@ public final class Model {
         int raw = d[4] & 255;
         if (raw == 255) return;
         double s = raw;
+        long prevAt = fuelAt;
         // 16 L 넘는 점프는 주유로 보고 바로 맞춘다. 실차 정차 출렁임은 6.5 L(13단위)까지였다
         boolean fresh = Double.isNaN(fuelOut) || fuelAt < 0 || t - fuelAt > 300000 || Math.abs(s - fuelOut) > 32;
         fuelAt = t;
@@ -627,7 +630,9 @@ public final class Model {
         System.arraycopy(fuelHist, fuelHist.length - fuelN, tmp, 0, fuelN);
         java.util.Arrays.sort(tmp);
         double med = fuelN % 2 == 1 ? tmp[fuelN / 2] : (tmp[fuelN / 2 - 1] + tmp[fuelN / 2]) / 2;
-        double step = 1; // 0.5 L 단위 1 = 표본당 0.5 L
+        // raw 1 = 0.5 L. 고주파(엿듣기 1~2Hz)에서는 경과 시간에 비례해 최대 0.5 L/분(=raw 1/60000ms).
+        // 표본 간격이 60초 이상이면 종전처럼 표본당 0.5 L 상한을 유지한다(능동 폴링 1분 주기와 호환).
+        double step = prevAt < 0 ? 1 : Math.min(1.0, Math.max(0, t - prevAt) / 60000.0);
         if (med > fuelOut + step) fuelOut += step;
         else if (med < fuelOut - step) fuelOut -= step;
         else fuelOut = med;

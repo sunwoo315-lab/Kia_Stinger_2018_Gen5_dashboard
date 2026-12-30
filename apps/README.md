@@ -5,9 +5,9 @@
 
 - 패키지: `com.stinger.dashboard`
 - 런처 액티비티: `com.stinger.dashboard.MainActivity`
-- 현재 릴리스: **v3.4.8 (versionCode 33)** — [`dashboard.apk`](dashboard.apk)
-- APK SHA-256: `E5CC80A46D433A4977B0BF271A6B4288F6F494DA3BCDB98C4C579F84F6B00782`
-- CoreTest: **1229 checks, 0 failed** (PC 계산 시험) — 응답 혼입·엿듣기·전체 CAN(0x316/0x329/0x492)·22xx 엿듣기 해독(2201A0 RPM·22ED29 황·22B002 전압/거리·22ED05 크랭크 토크·22ED03 촉매 온도 대체·22ED01/22E0F1 냉각수·22ED01 MAP/부스트·페달·22ED03 EGT·22E001 엔진오일 대체)·22ED01 d5 레일압·d7 공기량(rpm)·d18 연료량(rpm)·22ED94 d4/d5/d6 예비(v3.4.5)·d19 bv 제외·22ED05 d31 해석 보류(v3.4.6)·turbo 삭제·oil CAN 0x492 통일·UI 페이지 분류(v3.4.7)·멀티 테마(분석/F1/시계)·F1 가변 눈금·그래프(부스트·차압·배터리·공기량)(v3.4.8)·공존 무송신(ATCFC0 필수·주기 무송신 엿보기·SNIFF 고정)·UI 강화(UiFx)·자동 화면(AutoShow)·출처 대체·연비 끊김 제외·하루 CSV·시동 중 OBD 미연결 60초 종료 시험 포함
+- 현재 릴리스: **v3.4.9 (versionCode 34)** — [`dashboard.apk`](dashboard.apk)
+- APK SHA-256: `16149F8DF66D0315A7DE0710D13A534ED3EFA8F32C7A83E3AC407E0710954E85`
+- CoreTest: **1241 checks, 0 failed** (PC 계산 시험) — 응답 혼입·엿듣기·전체 CAN(0x316/0x329/0x492)·22xx 엿듣기 해독(2201A0 RPM·22ED29 황·22B002 전압/거리·22ED05 크랭크 토크·22ED03 촉매 온도 대체·22ED01/22E0F1 냉각수·22ED01 MAP/부스트·페달·22ED03 EGT·22E001 엔진오일 대체)·22ED01 d5 레일압·d7 공기량(rpm)·d18 연료량(rpm)·22ED94 d4/d5/d6 예비(v3.4.5)·d19 bv 제외·22ED05 d31 해석 보류(v3.4.6)·turbo 삭제·oil CAN 0x492 통일·UI 페이지 분류(v3.4.7)·멀티 테마(분석/F1/시계)·F1 가변 눈금·그래프(부스트·차압·배터리·공기량)(v3.4.8)·연료 시간 기준 필터·부스트 +2.0 bar·F1 차압 가변 눈금·ATMA 60초 재시도(v3.4.9)·공존 무송신(ATCFC0 필수·주기 무송신 엿보기·SNIFF 고정)·UI 강화(UiFx)·자동 화면(AutoShow)·출처 대체·연비 끊김 제외·하루 CSV·시동 중 OBD 미연결 60초 종료 시험 포함
 - 로그 재생 시험: 실제 `sig_*.csv` 21개 **487 checks, 0 failed** (`app/replay.ps1`; 12-30 v3.4.3 공존 세션 포함)
 
 ## ⚠️ 내비 단독 OBD / P-CAN 한계와 MICOM 분석 (2026-12-29)
@@ -94,7 +94,7 @@ SD 부팅 훅(`stinger_hook.sh`)은 ROM 영역인 [`../rom/build/stinger_hook_v2
   - 블루투스 클래식 SPP ELM327 (예: Vgate iCar Pro 2S `Android-Vlink`, PIN 자동 입력 1234→0000)
   - USB OBDLink EX/FTDI — Android 4.2.2용 사용자 공간 USB-시리얼 드라이버(FTDI, CH340/341, CP210x, PL2303, CDC ACM)
 - 표시 값 52개(CSV 60열):
-  - 회전수, 속도, 기어 단수, 변속 레버, 락업 클러치, 냉각수, 미션오일, 엔진 오일, 크랭크 토크(22ED05, [추정])
+  - 회전수, 속도, 기어 단수, 변속 레버, 락업 클러치, 냉각수, 미션오일, 엔진 오일, 크랭크 토크(22ED05, [추정·강함])
   - 부스트 = 표준 `010B` MAP − `0133` 대기압 (bar), 공기량 MAF `0110` (g/s), 순간 소모량, 총소모량, 시동 후 연비(앱 계산), 계기판 평균 연비(0x5D7), 주행거리, 주행시간
   - DPF 잔량, DPF 황(OBD `22ED29`, v3.4.1), 재생 여부(OBD `22E0F1` DPF 온도 ≥550°C), 재생 후 주행, DPF 온도, DPF 차압, 흡기 온도
   - TPMS 4바퀴 공기압·온도(뒤 왼쪽/뒤 오른쪽 순서, 정차 중 마지막 값 유지), 배터리 22ED27 b32~b37의 전압·전류·온도·잔량·수명·용량(`0142`·22B002 d5 대체), 대기압, 외기온, 드라이브 모드
@@ -120,7 +120,7 @@ SD 부팅 훅(`stinger_hook.sh`)은 ROM 영역인 [`../rom/build/stinger_hook_v2
 - 2단계 플로팅 진입점: 대시보드가 앞에 없을 때 DPF 값이 없으면 스팅어 엠블럼 아이콘, 값이 들어오면 DPF 미니 창
 - USB 권한 도우미 `UsbGrant`(과거 루트 부팅 훅이 실행) — 이 내비에 USB 권한 창이 없어 LGE `IUsbManager.getDeviceList(Bundle)`로 OBDLink EX 권한을 앱 UID에 부여했으나, 최종 SD 훅(0w절)에서 제거했습니다. 현재 배포 훅에서는 Bluetooth OBD를 사용합니다.
 
-### 요청 폴링 타임테이블 (v3.4.7 기준, 부스트 항목 켜짐 기준)
+### 요청 폴링 타임테이블 (v3.4.9 기준, 부스트 항목 켜짐 기준)
 
 - **빠른 순환(매 바퀴, 실제 약 0.6~0.9초)**: `010C` RPM, `010B` MAP(부스트), `0110` MAF, `015E` 연료소모율,
   `22E0F1` DPF 차압·온도·흡기온·재생 판정·냉각수 대체(`d[8]`, v3.4.4), `0104` 엔진 부하(v2.8)
@@ -130,12 +130,12 @@ SD 부팅 훅(`stinger_hook.sh`)은 ROM 영역인 [`../rom/build/stinger_hook_v2
   - `0105` 냉각수 — 10초
   - `22C00B` TPMS — 30초
   - `22ED27` 배터리 전압·전류·잔량·온도·수명·용량 — 30초
-  - `22ED05` 크랭크 토크[추정] — 30초 (v3.4.1)
+  - `22ED05` 크랭크 토크[추정·강함] — 30초 (v3.4.1)
   - `0142` 제어기 전압 — 30초 (22ED27 전압이 무효일 때 대체)
   - `22ED94` DPF 잔량·냉각수/배기온 예비(`d[4]`/`d[5]`/`d[6]`, v3.4.5) — 60초
   - `22ED29` DPF 황 — 60초 (v3.4.1)
   - `0133` 대기압(기본), `22ED01` 대기압·냉각수·페달·MAP·레일압·공기량·연료량 대체(`d[9]`/`d[11]`/`d[14]`/`d[25]`/`d[5]`/`d[7]`/`d[18]`, v3.4.4·v3.4.5) — 60초
-  - `22B002` 연료 잔량·계기전압/누적거리 대체 — 60초 (주행 중 중앙값·변화 제한 필터)
+  - `22B002` 연료 잔량·계기전압/누적거리 대체 — 60초 (최근 5표본 중앙값 + v3.4.9 시간 기준 0.5L/분 제한)
   - `22ED03` 재생 후 주행·차압 대체·촉매·배기가스 온도 대체(`d[37]`/`d[38]`, v3.4.2·v3.4.4 [추정]) — 2분
   - `0159` 레일 압력 — 15초 (v2.8)
   - `0111` 스로틀 위치, `0149` 가속 페달, `0162` 엔진 토크, `0178` 배기가스 온도 — 30초 (v2.8; `015C`·`0174`는 v3.4.7에서 제거)
@@ -199,13 +199,22 @@ ADB가 켜진 개발 모드에서는 `adb install -r dashboard.apk`로도 설치
 - Stinger 2.2 디젤 UDS/DID 정의 일부는 **OBDb/Kia-Stinger** (CC BY-SA 4.0, https://github.com/OBDb/Kia-Stinger), 부스트 MAP·냉각수 후보 자리 확인에는 OBDb Kia K5 signalset(CC BY-SA 4.0)을 참고했습니다.
 
 
+## v3.4.9 실차 로그 분석 반영 요약
+
+- **12-30 오후 로그**: `drive_20261230_3.csv` 3,546행·60열(15:21~19:15), sniff 고정(우리 `obd rx`/`probe` 0건). 최고 138 km/h·부스트 1.757 bar·레일 1545.3 bar·`ctq` 437.647 Nm·DPF 재생 15:47:52~16:05:30(DPF 663.7°C·차압 171.8 hPa·soot 0.0)·TPMS 33.8~38.6 psi/8~21°C.
+- **연료 잔량**: 엿듣기 22B002 1~2Hz에서 `left` 45.5~56.5L 출렁임(≥0.5L 변동 1,251회) → `Model.fuelSample` 시간 기준 0.5L/분 제한(간격 60초 이상은 표본당 0.5L).
+- **UI**: 분석 DPF 부스트 게이지 −0.8~+2.0 bar, F1 차압 그래프 60~300 hPa 가변(60부터 20 단위).
+- **공존**: 18:29 `7E804410C0C58` 26초 12,000줄 폭주로 ATMA 6회 자가 중단 → 영구 SILENT 대신 60초 무송신 대기 뒤 ALL 필터 재시도(CAN 송신 없음).
+- **신호**: `22ED05` d[22] P/N=0·D=1 후보, d[4] 0~255, d[27] 6/7/8 상태; `maf` 대체는 고부하 d[7]=255 포화로 하한값 가능[추정].
+- **검증**: CoreTest **1241 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**(21개 파일), ThemeShot **154 checks, 0 failed, 0 layout problems**. 버전 versionCode 34 / versionName 3.4.9, APK SHA-256 `16149F8DF66D0315A7DE0710D13A534ED3EFA8F32C7A83E3AC407E0710954E85`. 상세는 [`docs/CHANGELOG.md`](docs/CHANGELOG.md) 0zf절.
+
 ## v3.4.8 멀티 테마 요약
 
 - **테마 3종**(`core/Theme.java`): 분석 테마(기존 5탭: 주행·DPF·에코·타이어·배터리·신호 확인) / F1 테마(주행+DPF 한 화면 게이지, 하단 탭바 없음, 오른쪽 위 `설정` 단추로 신호 확인 화면) / 시계 테마(시계·주행·DPF 3탭).
 - **저장·전환**: `State.theme`(기본 `analyze`, 모르는 값은 분석으로 폴백). 신호 확인 화면 상단 8번째 `테마` 단추로 분석→F1→시계 순환. 바꾸면 새 테마 첫 화면으로 간다.
 - **F1 화면**: RPM 가변 눈금(3000부터 200 단위, 1분 유지 뒤 역순 감소)과 SPEED 가변 눈금(100부터 20 단위), BOOST 그래프(+0.5부터 0.1 단위, 1분 유지 뒤 역순), 차압 그래프(0~60 hPa·60초), 공기량 그래프(60초, 눈금 자동), 배터리 그래프(전압 10~15 V 고정 + 전류 민~맥스, 두 색), GEAR 박스(왼쪽 기어 크게 / 오른쪽 위 락업 / 오른쪽 아래 순간분사량 cc/m), 타일 6개(미션오일·냉각수·흡기온/외기온·공기량·엔진 부하·주행거리/시간+평균연비/소모연료량), 맨 아래 4블록(DPF·차압·타이어 공기압·온도·배터리), 상단 시각·드라이브 모드·시프트 라이트.
 - **시계 화면**: 시각 위에 `YYYY년 MM월 DD일 (요일)`, 아래 주행 요약·DPF 요약.
-- **검증**: CoreTest **1229 checks, 0 failed**(테마 시험 56개 추가), 로그 재생 **487 checks, 0 failed**, 테마 렌더(`ThemeShot`) **133 checks, 0 failed, 0 layout problems**. 버전 versionCode 33 / versionName 3.4.8, APK SHA-256 `A12A1AC7FCC156872CDE3FD9035227BE06EE1D935D7BAC35357C3A8FF8BE6EA8`. 상세는 [`docs/CHANGELOG.md`](docs/CHANGELOG.md) 0ze절.
+- **검증**: CoreTest **1232 checks, 0 failed**(테마 시험 59개 추가), 로그 재생 **487 checks, 0 failed**, 테마 렌더(`ThemeShot`) **154 checks, 0 failed, 0 layout problems**. 버전 versionCode 33 / versionName 3.4.8, APK SHA-256 `A12A1AC7FCC156872CDE3FD9035227BE06EE1D935D7BAC35357C3A8FF8BE6EA8`. 상세는 [`docs/CHANGELOG.md`](docs/CHANGELOG.md) 0ze절.
 
 ## v3.4.7 정리 요약
 
