@@ -183,7 +183,7 @@ public final class ThemeShot {
         ok("f1 page2 no min/max labels", !shows("+0.5") && !shows("15 V") && !hasText("−0.8"));
         ok("f1 page2 left column", shows("미션오일") && shows("냉각수") && shows("흡기온/외기온") && shows("DPF 잔량") && shows("재생 후 주행") && shows("DPF 황"));
         ok("f1 page2 right column", shows("주행거리") && shows("평균연비") && shows("주행시간") && shows("소모연료량") && shows("타이어") && shows("psi / °C"));
-        ok("f1 page2 has F1 button back", ui().has("tab:" + Theme.PAGE_F1_DRIVE) && !ui().has("tab:" + Theme.PAGE_F1_DPF) && !ui().has("tab:" + Theme.PAGE_SIG));
+        ok("f1 page2 has F1 button back", ui().has("tab:" + Theme.PAGE_F1_DRIVE) && !ui().has("tab:" + Theme.PAGE_F1_DPF) && ui().has("tab:" + Theme.PAGE_SIG));
         tap("tab:" + Theme.PAGE_F1_DRIVE);
         ok("f1 page2 F1 button back to gauge", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_DRIVE)));
         // 2번 페이지 그래프도 1번과 같은 표본으로 갱신된다(값 표시가 있으면 그래프가 그려진 것).

@@ -526,8 +526,6 @@ final class Ui {
     /** F1 게이지 화면: 탭바 없이 구석의 설정 단추만. 하단 시프트 라이트는 f1Drive가 그린다. */
     private void f1TabKeys() {
         // 오른쪽 위: 설정(신호 확인)으로. 정차 중이 아니어도 화면은 열되, 편집은 signals의 parked 가드가 막는다.
-        // F1 2번 페이지는 왼쪽 위 F1 버튼과 같은 자리에 설정 단추가 겹치므로 그리지 않는다(F1 1번에서만 설정 버튼).
-        if (tab == Theme.PAGE_F1_DPF) return;
         float x = 660, y = 12, w = 124, h = 28;
         boolean down = spot(x, y, w, h, "tab:" + Theme.PAGE_SIG);
         g.rect(x, y, w, h, 14, down ? F1_EDGE : F1_PANEL);
@@ -958,11 +956,11 @@ final class Ui {
         // 가운데 위: GEAR 박스(1번 페이지 모양을 2번 페이지에서는 높이만 줄여 90)
         f1GearBox(true);
         // 가운데 한 열: GEAR 박스 아래로 BOOST → 공기량 → 차압 → 배터리, 네 그래프 높이를 똑같이(50) 한다
-        float gx = 276, gw = 248, gh = 50f;
+        float gx = 276, gw = 248, gh = 62f;
         f1BoostGraph(gx, 150, gw, gh, bv, false);
-        f1MafGraph(gx, 206, gw, gh, false);
-        f1DpGraphBox(gx, 262, gw, gh, false);
-        f1BatGraphBox(gx, 318, gw, gh, false);
+        f1MafGraph(gx, 219, gw, gh, false);
+        f1DpGraphBox(gx, 288, gw, gh, false);
+        f1BatGraphBox(gx, 357, gw, gh, false);
         // 오른쪽 속도 게이지(1번 페이지 그대로)
         g.rect(532, 54, 252, 192, 12, F1_PANEL);
         g.frame(532, 54, 252, 192, 12, F1_EDGE);

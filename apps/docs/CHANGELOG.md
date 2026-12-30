@@ -702,7 +702,7 @@ Veloster N 대시보드(`reikop/veloster-n-dashboard`)의 `05-performance`·`01-
 - **2번 페이지 구성**:
   - 왼쪽 위: **RPM 원형 게이지 그대로**(가변 눈금·`최대` 표시 포함). 오른쪽 위: **SPEED 원형 게이지 그대로**.
   - 가운데 위: **GEAR 박스** — 1번 페이지는 그대로(116), 2번 페이지는 **높이를 줄여 90**(기어 70px, 라벨·값은 위로 당김). `f1GearBox(compact)`.
-  - 가운데 아래 한 열 (`276, w=248`): `BOOST`(150) → `공기량`(206) → `차압`(262) → `배터리`(318), **네 그래프 높이 모두 50** 으로 똑같이, 세로로 차례로. 네 그래프 모두 **min/max 라벨 없음**(`ticks=false`)이고, 라벨을 뺀 자리까지 그래프를 키워 **카드 아래 빈칸이 남지 않는다**(위 21 + 그래프 + 아래 3).
+  - 가운데 아래 한 열 (`276, w=248`): `BOOST`(150) → `공기량`(219) → `차압`(288) → `배터리`(357), **네 그래프 높이 모두 62** 로 똑같이, 간격 7, 세로로 차례로. 마지막 배터리 카드가 **419(화면 맨 아래, 왼쪽 DPF·오른쪽 타이어 카드와 같은 선)** 에서 끝나 **하단 빈칸이 없다**. 네 그래프 모두 **min/max 라벨 없음**(`ticks=false`)이고, 라벨을 뺀 자리까지 그래프를 키운다(위 21 + 그래프 + 아래 3).
   - 왼쪽 아래: 1번 페이지 타일 순서 그대로 **미션오일 · 냉각수 · 흡기온/외기온** 작은 타일 3개(252, 높이 64) + 맨 아래 **DPF 2×2**(322, 높이 97 — `DPF 잔량`/`온도`/`재생 후 주행`/`DPF 황`).
   - 오른쪽 아래: **주행정보 2×2**(252, 높이 64 — `주행거리`/`평균연비`/`주행시간`/`소모연료량`) + 맨 아래 **타이어 공기압·온도 2×2**(322, 높이 97).
 - **테마 페이지 (`core/Theme.java`)**: `PAGES[F1] = {PAGE_F1_DRIVE(게이지), PAGE_F1_DPF(그래프), PAGE_SIG(설정)}`, 탭 이름 `{"게이지", "그래프", "설정"}`.
@@ -710,10 +710,10 @@ Veloster N 대시보드(`reikop/veloster-n-dashboard`)의 `05-performance`·`01-
 - **맨 위 왼쪽 `F1` 버튼 (`Ui.f1Top`)**: 누를 수 있는 버튼(`hit 24,6,64×36`). 1번에서 누르면 **2번(그래프)**, 2번에서 누르면 **1번(게이지)**.
 - **그래프 눈금(1번·2번 페이지 모두 라벨 없음)**: `f1Graph`/`f1BoostGraph`/`f1MafGraph`/`f1DpGraphBox`/`f1BatGraphBox`의 기본이 `ticks=false` — 1번 페이지 그래프(부스트·공기량·차압·배터리)도 min/max 라벨(`+0.5`, `−0.8`, `40`, `60`, `10`, `15 V` 등)을 빼고 그 자리까지 그래프를 키운다. 그래프 눈금 자체(가변 max)는 그대로다.
 - **표본·눈금 갱신 공용화**: `f1Drive`와 `f1Graphs`가 모두 `f1Samples(now)`(부스트·차압·배터리·공기량 표본, 부스트·차압 눈금)와 `f1Rpm`/`f1Spd` 눈금을 갱신한다(페이지를 오가도 그래프가 이어진다).
-- **설정 버튼**: F1 1번 페이지의 오른쪽 위 `설정` (`tab:PAGE_SIG`)은 그대로. 2번 페이지에서는 오른쪽 위 `설정` 버튼을 그리지 않는다. 설정 페이지의 `← 게이지` 는 1번 페이지로 돌아간다.
+- **설정 버튼**: F1 1번·2번 페이지 모두 오른쪽 위 `설정` (`tab:PAGE_SIG`) 버튼이 그대로 있다(2번 페이지에서도 오른쪽 위에 보인다). 설정 페이지의 `← 게이지` 는 1번 페이지로 돌아간다.
 - **시험**: CoreTest **1249 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**, ThemeShot **173 checks, 0 failed, 0 layout problems**.
   - ThemeShot 새 시험: `f1 F1 button goes to page 2`, `f1 page2 keeps gear box`, `f1 page2 keeps gauges`, `f1 page2 graphs in one column below gear`(`col4`+`gearAboveGraphs`+`graphGapEven`), `f1 page2 no min/max labels`, `f1 page2 left column`, `f1 page2 right column`, `f1 page2 has F1 button back`, `f1 page2 F1 button back to gauge`, `f1 page2 shows values`, `t_f1_p2_go`·`t_f1_p2_go2`·`t_f1_p2_none` 렌더, 자동 F1 `drive to graphs`/`graphs back to drive`.
-- **버전**: versionName 3.4.11 / versionCode 36 유지(같은 배포본 v3.4.11을 다시 빌드해 릴리스 에셋을 교체). APK **181,030 bytes**, SHA-256 `B8B02EB021406322FCDA8C8AC65EB142EAB302467C78ED1D684A3D8C190C6209` (MD5 `465A5B514061EFE57B2649BB9C791EF8`). 로컬 `dashboard.apk`, `E:\dashboard.apk`(이전 파일은 임시 `dashboard-f1p2-E-backup.apk`로 백업)와 GitHub release `v3.4.11` 에셋에 넣었다.
+- **버전**: versionName 3.4.11 / versionCode 36 유지(같은 배포본 v3.4.11을 다시 빌드해 릴리스 에셋을 교체). APK **181,041 bytes**, SHA-256 `FE56FED92AA0554BA6DF763517392AFDA6313D89E77F3C7200CC7D6F9D147AB1` (MD5 `E033085ECC10F051726D2F8BCCE85EEC`). 로컬 `dashboard.apk`, `E:\dashboard.apk`(이전 파일은 임시 `dashboard-f1p2-E-backup.apk`로 백업)와 GitHub release `v3.4.11` 에셋에 넣었다.
 
 ## 1. 무엇을 바꿨나 (요약)
 
