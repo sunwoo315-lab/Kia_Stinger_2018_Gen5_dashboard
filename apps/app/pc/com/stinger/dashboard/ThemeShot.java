@@ -140,11 +140,21 @@ public final class ThemeShot {
             draw("t_ana_" + p);
         }
         tap("tab:" + Theme.PAGE_SIG);
-        ok("theme button on analyze", ui().has("theme"));
         draw("t_ana_sig");
+        ok("analyze signals has link group", ui().has("grp:6"));
+        ok("analyze signals has settings group", ui().has("grp:7"));
+        tap("grp:7");
+        draw("t_ana_settings");
+        ok("settings page has theme button", ui().has("theme"));
+        ok("settings page shows theme state", shows("화면 테마") && shows("UI 강화") && shows("자동 화면"));
+        tap("grp:6");
+        draw("t_ana_link");
+        ok("link page shows connection status", shows("신호 서비스") && shows("OBD 어댑터") && !shows("화면 테마"));
+        tap("grp:7");
 
-        // ---- F1 테마: 신호 확인 → 테마 버튼(분석→F1)
+        // ---- F1 테마: 설정 페이지 → 테마 버튼(분석→F1)
         tap("tab:" + Theme.PAGE_SIG);
+        tap("grp:7");
         tap("theme");
         ok("theme is f1", Theme.F1.equals(core().model.s.theme));
         ok("theme switch lands on f1 gauge", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_DRIVE)));
@@ -160,10 +170,13 @@ public final class ThemeShot {
         boolean f1d = shows("2026-") || shows("2027-") || shows("2028-");
         ok("f1 top has date", f1d);
         ok("f1 shows dpf and drive together", shows("DPF 잔량") && shows("SPEED") && shows("락업") && shows("차압") && shows("타이어") && shows("배터리"));
-        // 설정 단추 → 신호 확인 화면(원래 UI) → 게이지로 돌아오기
+        // 설정 단추 → 설정 페이지(테마·UI 강화·자동 화면·기록) → 게이지로 돌아오기
         tap("tab:" + Theme.PAGE_SIG);
         draw("t_f1_settings");
-        ok("f1 settings shows signals", shows("신호 확인"));
+        ok("f1 settings has signal groups", ui().has("grp:0") && ui().has("grp:6") && ui().has("grp:7"));
+        tap("grp:6");
+        draw("t_f1_link");
+        ok("f1 link page is connection only", shows("신호 서비스") && !shows("화면 테마 바꾸기"));
         tap("tab:" + Theme.PAGE_F1_DRIVE);
         draw("t_f1_go2");
 
@@ -396,10 +409,10 @@ public final class ThemeShot {
         draw("t_clock_dpf");
         ok("clock has 4 tabs", ui().has("tab:" + Theme.PAGE_CLOCK) && ui().has("tab:" + Theme.PAGE_DRIVE)
             && ui().has("tab:" + Theme.PAGE_DPF) && ui().has("tab:" + Theme.PAGE_SIG) && !ui().has("tab:" + Theme.PAGE_ECO));
-        // 시계 테마에서 설정(신호 확인)으로 가서 테마를 바꿔 다른 테마로 나온다
+        // 시계 테마에서 설정 페이지로 가서 테마를 바꿔 다른 테마로 나온다
         tap("tab:" + Theme.PAGE_SIG);
         draw("t_clock_settings");
-        ok("clock settings opens signals with theme button", shows("연료") && ui().has("theme"));
+        ok("clock settings opens settings page with theme button", shows("화면 테마 바꾸기") && ui().has("theme"));
         tap("theme"); // clock → analyze
         ok("clock settings theme button leaves to analyze", Theme.ANALYZE.equals(core().model.s.theme));
         draw("t_clock_left");
@@ -408,6 +421,7 @@ public final class ThemeShot {
         core().model.s.theme = Theme.ANALYZE;
         run(300);
         tap("tab:" + Theme.PAGE_SIG);
+        tap("grp:7");
         tap("theme");
         ok("cycle analyze→f1", Theme.F1.equals(core().model.s.theme));
         ok("after cycle tab is f1 gauge", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_DRIVE)));

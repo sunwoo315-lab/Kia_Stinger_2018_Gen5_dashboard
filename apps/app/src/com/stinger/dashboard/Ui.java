@@ -29,8 +29,8 @@ import java.util.List;
 final class Ui {
     static final int W = 800, H = 425;
     private static final int DRIVE = 0, DPF = 1, ECO = 2, TYRE = 3, SIG = 4;
-    /** 신호 확인 화면 안의 그룹 번호(주행·연료·DPF·타이어·배터리·기타·엔진·연결). 탭 번호와 다르다. */
-    private static final int LINK = 6;
+    /** 신호 확인 화면 안의 그룹 번호(주행·연료·DPF·타이어·배터리·기타·엔진·연결) + 8번째 설정. 탭 번호와 다르다. */
+    private static final int LINK = 6, SET = 7;
     private static final int[] TAB_W = {106, 206, 112, 188, 188};
     private static final String[] TAB = {"주행", "DPF", "에코", "타이어·배터리", "신호 확인"};
     private static final int ON = 1, OFF = 2, GO = 4, BOLD = 8, BIG = 16;
@@ -158,6 +158,8 @@ final class Ui {
             boolean start = auto.leave(tab, t, aNow, Theme.ANALYZE.equals(m.s.theme) ? SIG : -1);
             if (t != tab) saved = "";
             tab = t;
+            // F1·시계 테마의 '설정'은 공통 화면의 설정 페이지(grp=SET)로 바로 연다
+            if (t == Theme.PAGE_SIG && !Theme.ANALYZE.equals(m.s.theme)) grp = SET;
             if (start && !Theme.cycles(m.s.theme, tab)) tab = firstPage();
             return;
         }
@@ -543,7 +545,7 @@ final class Ui {
         // 오른쪽: 설정(신호 확인)
         if (("tab:" + Theme.PAGE_SIG).equals(press)) g.rect(w, 374, w, 51, 0, Gx.CARD);
         if (onSig) g.rect(w, 373, w, 3, 0, Gx.ACCENT);
-        g.text(rg ? "▲ DPF 재생 중" : "신호 확인", w + w / 2f, 407, 20, rg ? Gx.WARN : Gx.INK, true, Gx.CENTER, w - 10);
+        g.text(rg ? "▲ DPF 재생 중" : "설정", w + w / 2f, 407, 20, rg ? Gx.WARN : Gx.INK, true, Gx.CENTER, w - 10);
         hits.add(new Hit(new RectF(w, 373, W, 425), "tab:" + Theme.PAGE_SIG));
     }
     private void lab(String s, float x, float y, int align) {
@@ -1582,9 +1584,13 @@ final class Ui {
         boolean can = m.parked();
         float w = (768 - 42) / 8f;
         for (int i = 0; i < 7; i++) key(16 + i * (w + 6), 12, w, 48, "grp:" + i, i == LINK ? "연결" : Items.GROUPS[i], grp == i ? ON : 0);
-        key(16 + 7 * (w + 6), 12, w, 48, "theme", "테마", can ? GO : OFF);
+        key(16 + 7 * (w + 6), 12, w, 48, "grp:" + SET, "설정", grp == SET ? ON : 0);
         if (grp == LINK) {
             link(can);
+            return;
+        }
+        if (grp == SET) {
+            settingsPage(can);
             return;
         }
         Item[] a = Items.BY_GROUP[grp];
@@ -1698,9 +1704,10 @@ final class Ui {
         g.text(hint, 784, 362, 15, Gx.DIM, false, Gx.RIGHT, 760);
     }
 
+    /** 연결 페이지: 신호 서비스·들어오는 메시지·안 오는 신호·OBD 어댑터 상태와 OBD 어댑터 연결. 설정은 설정 페이지에 따로 있다. */
     private void link(boolean can) {
         g.rect(16, 68, 468, 258, 6, Gx.PANEL);
-        String[] n = {"신호 서비스", "들어오는 메시지", "안 오는 신호", "OBD 어댑터", "신호 기록", "주행 기록", "버전", "화면 테마"};
+        String[] n = {"신호 서비스", "들어오는 메시지", "안 오는 신호", "OBD 어댑터"};
         ArrayList<Integer> miss = core.missing();
         StringBuilder b = new StringBuilder();
         for (int c : miss) b.append(b.length() > 0 ? "  " : "").append("0x").append(Integer.toHexString(c).toUpperCase(java.util.Locale.US));
@@ -1708,8 +1715,7 @@ final class Ui {
         int abs = core.absent();
         if (abs > 0) none += " (이 차에서 원래 안 오는 신호 " + abs + "개 제외)";
         float y = 94;
-        String[] v = {core.link.up() ? "연결됨" : "▲ 연결하지 못함", core.arriving() + "종" + (core.everReceived() ? "" : " (한 번도 오지 않음)"), none, core.obd.status(),
-            core.rec.files + "개 · " + Fmt.dec(core.rec.bytes / 1048576.0, 1) + " MB", driveState(core.drive), VERSION, Theme.name(m.s.theme)};
+        String[] v = {core.link.up() ? "연결됨" : "▲ 연결하지 못함", core.arriving() + "종" + (core.everReceived() ? "" : " (한 번도 오지 않음)"), none, core.obd.status()};
         for (int i = 0; i < n.length; i++) {
             lab(n[i], 30, y, Gx.LEFT);
             if (i == 2) y = g.wrap(v[i], 176, y, 17, 25, Gx.INK, 294) + 28;
@@ -1720,15 +1726,39 @@ final class Ui {
         }
         key(496, 68, 288, 42, "obd", "OBD 어댑터", can ? GO : OFF);
         g.text("블루투스 어댑터를 찾아 고르고 연결합니다", 498, 126, 14, Gx.DIM, false, Gx.LEFT, 286);
-        key(496, 132, 288, 42, "export", "기록 복사 · 저장 위치 보기", can ? 0 : OFF);
+        g.text("신호 기록·주행 기록·자동 화면 같은 설정은", 498, 150, 14, Gx.DIM, false, Gx.LEFT, 286);
+        g.text("위쪽 \"설정\" 단추에서 바꿉니다", 498, 172, 14, Gx.DIM, false, Gx.LEFT, 286);
+        noteLines();
+    }
+
+    /** 설정 페이지(공통 화면의 8번째 '설정'): 화면 테마·UI 강화·자동 화면·주행 기록·기록 복사·버전. */
+    private void settingsPage(boolean can) {
+        g.rect(16, 68, 468, 258, 6, Gx.PANEL);
+        String[] n = {"화면 테마", "UI 강화", "자동 화면", "주행 기록", "신호 기록", "버전"};
+        String[] v = {Theme.name(m.s.theme), m.s.uiFx ? "켜짐" : "꺼짐", m.s.autoShow ? "켜짐" : "꺼짐",
+            driveState(core.drive), core.rec.files + "개 · " + Fmt.dec(core.rec.bytes / 1048576.0, 1) + " MB", VERSION};
+        float y = 94;
+        for (int i = 0; i < n.length; i++) {
+            lab(n[i], 30, y, Gx.LEFT);
+            g.text(v[i], 176, y, 18, Gx.INK, true, Gx.LEFT, 294);
+            y += 32;
+        }
+        key(496, 68, 288, 42, "theme", "화면 테마 바꾸기", can ? GO : OFF);
+        g.text("누를 때마다 분석 → F1 → 시계 순환", 498, 126, 14, Gx.DIM, false, Gx.LEFT, 286);
+        key(496, 132, 288, 42, "fx", m.s.uiFx ? "UI 강화 끄기" : "UI 강화 켜기", can ? (m.s.uiFx ? ON : 0) : OFF);
+        g.text("바·숫자 강조", 498, 190, 14, m.s.uiFx ? Gx.TRIP : Gx.DIM, false, Gx.LEFT, 286);
+        key(496, 196, 288, 42, "autoshow", m.s.autoShow ? "자동 화면 끄기" : "자동 화면 켜기", can ? (m.s.autoShow ? ON : 0) : OFF);
+        g.text("10초 뒤 5초마다 주행·DPF 순환 (" + Theme.name(m.s.theme) + ")", 498, 254, 14, m.s.autoShow ? Gx.TRIP : Gx.DIM, false, Gx.LEFT, 286);
+        key(496, 264, 140, 42, "log", m.s.log ? "주행 기록 끄기" : "주행 기록 켜기", can ? (m.s.log ? ON : 0) : OFF);
+        key(644, 264, 140, 42, "export", "기록 복사", can ? 0 : OFF);
+        g.text("2초마다 기록", 498, 322, 14, Gx.DIM, false, Gx.LEFT, 132);
         String sd = core.rec.sdState();
-        g.text(sd, 498, 190, 14, sd.startsWith("SD 기록됨") ? Gx.TRIP : sd.contains("없음") ? Gx.WARN : Gx.DIM, false, Gx.LEFT, 286);
-        key(496, 196, 140, 42, "log", m.s.log ? "주행 기록 끄기" : "주행 기록 켜기", can ? (m.s.log ? ON : 0) : OFF);
-        key(644, 196, 140, 42, "fx", m.s.uiFx ? "UI 강화 끄기" : "UI 강화 켜기", can ? (m.s.uiFx ? ON : 0) : OFF);
-        g.text("2초마다 기록", 498, 254, 14, Gx.DIM, false, Gx.LEFT, 132);
-        g.text("바·숫자 강조", 646, 254, 14, m.s.uiFx ? Gx.TRIP : Gx.DIM, false, Gx.LEFT, 132);
-        key(496, 264, 288, 42, "autoshow", m.s.autoShow ? "자동 화면 끄기" : "자동 화면 켜기", can ? (m.s.autoShow ? ON : 0) : OFF);
-        g.text("10초 뒤 5초마다 주행·DPF 순환 (" + Theme.name(m.s.theme) + ")", 498, 322, 14, m.s.autoShow ? Gx.TRIP : Gx.DIM, false, Gx.LEFT, 286);
+        g.text(sd, 646, 322, 14, sd.startsWith("SD 기록됨") ? Gx.TRIP : sd.contains("없음") ? Gx.WARN : Gx.DIM, false, Gx.LEFT, 138);
+        noteLines();
+    }
+
+    /** 화면 맨 아래 안내·상태 줄(연결·설정 페이지 공통). */
+    private void noteLines() {
         String st = note.length() > 0 ? null : state();
         if (st != null) g.text(st, 16, 351, 17, Gx.WARN, false, Gx.LEFT, 768);
         int n2 = note.indexOf('\n');
