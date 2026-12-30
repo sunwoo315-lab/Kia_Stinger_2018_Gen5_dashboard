@@ -693,7 +693,7 @@ Veloster N 대시보드(`reikop/veloster-n-dashboard`)의 `05-performance`·`01-
 - **시험**: CoreTest **1241 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**(21개 파일), ThemeShot **154 checks, 0 failed, 0 layout problems**.
 - **버전**: versionCode 36 / versionName 3.4.11. APK SHA-256 `3698960BC00055639C3B39536BDFC5F310F2C9A6528073578C2F981473984DCD`(MD5 `ED2459E52113CE78AC7EC62639B68578`). 로컬 `dashboard.apk`, `E:\dashboard.apk`에 넣었다(이전 E: v3.4.10 파일은 임시 `dashboard-v3.4.10-E-backup.apk`로 백업). 부팅 훅·로그 스크립트 변경 없음.
 
-## 0zi. v3.4.11 F1 테마 개편 — 게이지/추이(3분)/다이노(10분) (versionCode 36, 2026-12-30)
+## 0zi. v3.4.11 F1 테마 개편 — 게이지/추이(3분)/다이노(10분) (versionCode 36, 2026-12-31)
 
 사용자 요청으로 F1 테마를 **3페이지 + 설정**으로 다시 짰다. 1번(게이지)은 그대로 두고, 기존 2번(그래프 4개 한 열) 페이지는 삭제했다.
 맨 위 왼쪽 `F1` 버튼을 누르면 다음 페이지로 돈다(1→2→3→1).
@@ -703,10 +703,12 @@ Veloster N 대시보드(`reikop/veloster-n-dashboard`)의 `05-performance`·`01-
   - GEAR 박스 오른쪽: `락업 ON` 한 줄, `순간분사량 100 cc/m` 한 줄(`f1GearLine`).
   - 드라이브 모드 칩: `드라이브` 접두어 삭제(`SMART`).
   - 타이어 2×2: 각 칸 가운데 정렬(`f1TireCell`). 그래프 4개(BOOST·공기량·차압·배터리)는 min/max 라벨 없음(`ticks=false` 기본).
-- **2번(추이, `PAGE_F1_TRACE=6`)**: 최근 **3분** 추이. 카드 한 장의 **가운데 가로축을 중심으로 위(속도)·아래(RPM) 막대**가 그려진다.
+- **2번(추이, `PAGE_F1_TRACE=6`)**: 최근 **3분** 추이. 카드 한 장의 **가운데 가로축을 중심으로 위(속도)·아래(RPM) 막대**가 그려지고, 위에는 엔진 부하를 반투명 fill로, 아래에는 토크를 그래프로 겹친다.
   - 위(시안) = 속도(최대 눈금 20 단위 올림, 최소 40·상한 240), 아래(노랑, 4200 이상 빨강) = RPM(500 단위 올림, 최소 1500·상한 6000). 가운데 축에서 위·아래로 막대가 뻗는다.
-  - 오른쪽 끝이 `지금`, 왼쪽이 `3분 전` — 새 표본이 들어오면 왼쪽으로 흐른다(`f1TraceX`). 0.5초마다 한 점, 3분 = **360점**(`f1TrSpd[360]`·`f1TrRpm[360]`, 약 2.9KB).
-  - 윗줄 왼쪽 `속도`(시안)·현재 값·`최대 N · 평균 M`, 오른쪽 `RPM`(노랑)·현재 값·`최대 N · 평균 M`. 왼쪽 눈금(위 최대·가운데 0·아래 최대), 격자(가로 4칸·세로 6칸), 가운데 축, 아래 `3분 전`·`1:30 전`·`지금`.
+  - **상단(속도 막대 위) = 엔진 부하 0~100%** — 흰색 반투명 fill(알파 `0x55`, `F1_LOAD_FILL`)이 막대와 겹쳐 그려진다. 축은 0~100% 고정.
+  - **하단(RPM 막대 위) = 토크(Nm)** — 초록 선 그래프(`F1_GREEN`, 어두운 테두리 `F1_BG` 2겹). 눈금은 최대 토크를 100 Nm 단위로 올림(최소 100·상한 600, `f1NiceHi`). 0선 바로 아래에서 아래로 뻗는다.
+  - 오른쪽 끝이 `지금`, 왼쪽이 `3분 전` — 새 표본이 들어오면 왼쪽으로 흐른다(`f1TraceX`). 0.5초마다 한 점, 3분 = **360점**(`f1TrSpd`·`f1TrRpm`·`f1TrLoad`·`f1TrTq` 각 360 float, 약 5.6KB).
+  - 윗줄 왼쪽 `속도`(시안)·현재 값·`최대 N · 평균 M`, 가운데 `부하 N%`(흰색)·`토크 N Nm`(초록), 오른쪽 `RPM`(노랑)·현재 값·`최대 N · 평균 M`. 현재 값은 가장 새 표본(오른쪽 끝)과 같다. 왼쪽 눈금(위 최대·가운데 0·아래 최대), 격자(가로 4칸·세로 6칸), 가운데 축, 아래 `3분 전`·`1:30 전`·`지금`.
 - **3번(다이노, `PAGE_F1_DYNO=8`)**: 다이노 그래프. x = 회전수(0~6000 rpm, 1000 단위 눈금), 왼쪽 y = **마력(PS)**, 오른쪽 y = **토크(Nm)**.
   - 1초마다 한 점, **10분 = 600점**(`f1DyRpm[600]`·`f1DyTq[600]`·`f1DyPw[600]`, 약 7.2KB 링 버퍼). 10분이 지나면 오래된 점부터 밀려난다.
   - 왼쪽 위에 **`최대 마력 N PS @ R rpm`**(시안)·**`최대 토크 N Nm @ R rpm`**(노랑) — 최근 10분 창의 최대값.
@@ -716,9 +718,9 @@ Veloster N 대시보드(`reikop/veloster-n-dashboard`)의 `05-performance`·`01-
 - **테마 페이지 (`core/Theme.java`)**: `PAGES[F1] = {PAGE_F1_DRIVE(5), PAGE_F1_TRACE(6), PAGE_F1_DYNO(8), PAGE_SIG(4)}`, 탭 이름 `{"게이지", "추이", "다이노", "설정"}`. 기존 `PAGE_F1_DPF(6)`는 `PAGE_F1_TRACE(6)`로 이름을 바꿔 쓴다.
   - 자동 화면: F1은 게이지 → 추이 → 다이노 → 게이지(`cycles` 셋 다 true, `nextAuto`).
 - **맨 위 왼쪽 `F1` 버튼 (`Ui.f1Top`→`f1NextPage`)**: 1→2(추이)→3(다이노)→1. 오른쪽 위 `설정` 버튼은 세 페이지 모두 그대로.
-- **시험**: CoreTest **1257 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**, ThemeShot **186 checks, 0 failed, 0 layout problems**.
-  - ThemeShot 새 시험: `f1 trace has speed and rpm charts`, `f1 trace has time labels`, `f1 trace stats max/avg speed/rpm`(360점 직접 채움), `f1 trace x flows right to left`·`oldest at left`(`f1TraceX`), `f1 dyno page has axes`, `f1 dyno max power`(192 PS @ 3000 rpm), `f1 dyno max torque`(450 Nm @ 3000 rpm), `f1 hp formula`, `f1 trace/dyno buffers small`, `f1 F1 button goes to page 2/3`, `f1 F1 button wraps to gauge`, 자동 F1 `drive to trace`/`trace to dyno`/`dyno back to drive`, `t_f1_p2_trace`·`t_f1_p2_trace_fill`·`t_f1_p3_dyno`·`t_f1_p3_dyno_fill`·`t_f1_p2_none`·`t_f1_p3_none` 렌더.
-- **버전**: versionName 3.4.11 / versionCode 36 유지(같은 배포본 v3.4.11을 다시 빌드해 릴리스 에셋을 교체). APK **183,282 bytes**, SHA-256 `3E21DB37CD951C301257B74ADED61FA4B42D21384E1662AC67F42AB8EF692536` (MD5 `9CB2DB6B5ABA6FD61C586F27B85048EB`). 로컬 `dashboard.apk`, `E:\dashboard.apk`(이전 파일은 임시 `dashboard-f1p2-E-backup.apk`로 백업)와 GitHub release `v3.4.11` 에셋에 넣었다.
+- **시험**: CoreTest **1257 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**, ThemeShot **187 checks, 0 failed, 0 layout problems**.
+  - ThemeShot 새 시험: `f1 trace has speed and rpm charts`, `f1 trace has time labels`, `f1 trace stats max/avg speed/rpm`(360점 직접 채움), `f1 trace header load and torque`(부하·토크 현재 값 표시), `f1 trace x flows right to left`·`oldest at left`(`f1TraceX`), `f1 dyno page has axes`, `f1 dyno max power`(192 PS @ 3000 rpm), `f1 dyno max torque`(450 Nm @ 3000 rpm), `f1 hp formula`, `f1 trace/dyno buffers small`, `f1 F1 button goes to page 2/3`, `f1 F1 button wraps to gauge`, 자동 F1 `drive to trace`/`trace to dyno`/`dyno back to drive`, `t_f1_p2_trace`·`t_f1_p2_trace_fill`·`t_f1_p3_dyno`·`t_f1_p3_dyno_fill`·`t_f1_p2_none`·`t_f1_p3_none` 렌더.
+- **버전**: versionName 3.4.11 / versionCode 36 유지(같은 배포본 v3.4.11을 다시 빌드해 릴리스 에셋을 교체). APK **183,894 bytes**, SHA-256 `8F07920D3A08F032D0AC0062F4EE3C511CCFCDB2ABCD6D98CC3CF91A971A3387` (MD5 `80003D01ECDC8DCEB3BF12369CF5FE0E`). 로컬 `dashboard.apk`, `E:\dashboard.apk`와 GitHub release `v3.4.11` 에셋에 넣었다.
 
 ## 1. 무엇을 바꿨나 (요약)
 

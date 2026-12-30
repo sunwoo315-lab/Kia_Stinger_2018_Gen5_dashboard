@@ -171,7 +171,7 @@ public final class ThemeShot {
         boolean f1d = shows("2026-") || shows("2027-") || shows("2028-");
         ok("f1 top has date", f1d);
         ok("f1 shows dpf and drive together", shows("DPF 잔량") && shows("SPEED") && shows("락업") && shows("차압") && shows("타이어") && shows("배터리"));
-        // ---- F1 2번 페이지: 맨 위 왼쪽 F1을 누르면 넘어간다. 최근 3분 속도(위)·RPM(아래) 그래프, 시간은 오른쪽(지금)→왼쪽(3분 전).
+        // ---- F1 2번 페이지: 맨 위 왼쪽 F1을 누르면 넘어간다. 가운데 축 위=속도(반투명 흰색 엔진 부하 fill 겹침)·아래=RPM(초록 토크 선 겹침), 시간은 오른쪽(지금)→왼쪽(3분 전).
         tap("tab:" + Theme.PAGE_F1_TRACE);
         ok("f1 F1 button goes to page 2 (trace)", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_TRACE)));
         draw("t_f1_p2_trace");
@@ -180,12 +180,18 @@ public final class ThemeShot {
         ok("f1 trace no tab bar", !ui().has("tab:" + Theme.PAGE_ECO) && ui().has("tab:" + Theme.PAGE_SIG) && ui().has("tab:" + Theme.PAGE_F1_DYNO));
         // 3분 창(360점)을 직접 채워 최대/평균 글자로 확인하고, 시간이 오른쪽→왼쪽으로 흐르는지(새 점이 오른쪽 끝) 본다
         float[] trS = (float[]) getField(ui(), "f1TrSpd"), trR = (float[]) getField(ui(), "f1TrRpm");
-        for (int i = 0; i < trS.length; i++) { trS[i] = 10f + i * 0.2f; trR[i] = 1000f + i * 10f; }
+        float[] trL = (float[]) getField(ui(), "f1TrLoad"), trT = (float[]) getField(ui(), "f1TrTq");
+        for (int i = 0; i < trS.length; i++) {
+            trS[i] = 10f + i * 0.2f; trR[i] = 1000f + i * 10f;
+            trL[i] = 20f + 70f * (float) Math.abs(Math.sin(i * 0.05 + 0.3));
+            trT[i] = 70f + 350f * (float) Math.abs(Math.sin(i * 0.035 + 0.6));
+        }
         setField(ui(), "f1TrN", trS.length);
         setField(ui(), "f1TrHead", 0);
         draw("t_f1_p2_trace_fill");
         ok("f1 trace stats max/avg speed", shows("최대 82") && shows("평균 46"));
         ok("f1 trace stats max/avg rpm", shows("최대 4590") && shows("평균 2795"));
+        ok("f1 trace header load and torque", shows("부하 ") && shows("토크 ") && !shows("부하 —") && !shows("토크 —") && trL.length == 360 && trT.length == 360);
         ok("f1 trace x flows right to left", Ui.f1TraceX(100f, 700f, 0) == 800f && Ui.f1TraceX(100f, 700f, 1) < Ui.f1TraceX(100f, 700f, 0));
         ok("f1 trace x oldest at left", Ui.f1TraceX(100f, 700f, Ui.F1_TR_N - 1) == 100f);
         ok("f1 trace window 360", Ui.F1_TR_N == 360 && trS.length == 360);
@@ -210,12 +216,12 @@ public final class ThemeShot {
         ok("f1 hp formula", Math.abs(Ui.f1Hp(450, 3000) - 192.2f) < 0.2f);
         ok("f1 dyno window 600", Ui.F1_DY_N == 600 && dR.length == 600);
         // 10분을 넘으면 오래된 점부터 밀려난다(링 버퍼): 먼저 넣은 400Nm 점이 새 점들에 밀려 최대 토크가 450 그대로
-        ok("f1 trace/dyno buffers small", Ui.F1_TR_N * 2 * 4 + Ui.F1_DY_N * 3 * 4 < 12000);
+        ok("f1 trace/dyno buffers small", Ui.F1_TR_N * 4 * 4 + Ui.F1_DY_N * 3 * 4 < 14000);
         // F1 버튼으로 다시 1번(게이지)로(3→1)
         tap("tab:" + Theme.PAGE_F1_DRIVE);
         ok("f1 F1 button wraps to gauge", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_DRIVE)));
         // 시험용 버퍼 되돌리기
-        for (int i = 0; i < trS.length; i++) { trS[i] = Float.NaN; trR[i] = Float.NaN; }
+        for (int i = 0; i < trS.length; i++) { trS[i] = Float.NaN; trR[i] = Float.NaN; trL[i] = Float.NaN; trT[i] = Float.NaN; }
         setField(ui(), "f1TrN", 0); setField(ui(), "f1TrHead", 0);
         for (int i = 0; i < dR.length; i++) { dR[i] = Float.NaN; dT[i] = Float.NaN; dP[i] = Float.NaN; }
         setField(ui(), "f1DyN", 0); setField(ui(), "f1DyHead", 0);

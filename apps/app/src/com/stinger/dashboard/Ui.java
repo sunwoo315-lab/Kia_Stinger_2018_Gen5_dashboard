@@ -699,6 +699,8 @@ final class Ui {
     private static final int F1_BG = 0xff050607, F1_PANEL = 0xff111417, F1_EDGE = 0xff2c3237, F1_INK = 0xfff2f0ec,
         F1_DIM = 0xff959b9f, F1_RED = 0xffff3b30, F1_AMBER = 0xffffd21f, F1_CYAN = 0xff5bc8f5, F1_GREEN = 0xff8fe3b4,
         F1_TRACK = 0xff1b2024;
+    /** 엔진 부하 fill: 반투명 흰색(알파 0x55). */
+    private static final int F1_LOAD_FILL = 0x55f4f2ee;
 
     /** 그래프 눈금(max) 갱신 주기: 눈금이 바뀐 뒤 1분 유지하고, 줄어들 때는 역순으로 한 단계씩 내린다. */
     static final long F1_MAX_HOLD_MS = 60000;
@@ -811,7 +813,7 @@ final class Ui {
 
     // ---- F1 2번 페이지(추이): 0.5초마다 한 점, 3분 = 360점. 시간은 오른쪽(지금)에서 왼쪽(3분 전)으로 흐른다.
     static final int F1_TR_N = 360;
-    private final float[] f1TrSpd = new float[F1_TR_N], f1TrRpm = new float[F1_TR_N];
+    private final float[] f1TrSpd = new float[F1_TR_N], f1TrRpm = new float[F1_TR_N], f1TrLoad = new float[F1_TR_N], f1TrTq = new float[F1_TR_N];
     private int f1TrHead, f1TrN;
     private long f1TrAt;
 
@@ -819,9 +821,11 @@ final class Ui {
         if (f1TrAt == 0) f1TrAt = now - 500;
         if (now - f1TrAt < 500) return;
         f1TrAt = now;
-        double sp = m.shown("spd"), rp = m.shown("rpm");
+        double sp = m.shown("spd"), rp = m.shown("rpm"), ld = m.shown("load"), tq = m.shown("ctq");
         f1TrSpd[f1TrHead] = Double.isNaN(sp) ? Float.NaN : (float) sp;
         f1TrRpm[f1TrHead] = Double.isNaN(rp) ? Float.NaN : (float) rp;
+        f1TrLoad[f1TrHead] = Double.isNaN(ld) ? Float.NaN : (float) ld;
+        f1TrTq[f1TrHead] = Double.isNaN(tq) ? Float.NaN : (float) tq;
         f1TrHead = (f1TrHead + 1) % F1_TR_N;
         if (f1TrN < F1_TR_N) f1TrN++;
     }
@@ -969,7 +973,8 @@ final class Ui {
     }
 
     /**
-     * F1 2번 페이지: 최근 3분 추이. 카드 한 장의 가운데 가로축을 중심으로 위(속도)·아래(RPM) 막대가 그려진다.
+     * F1 2번 페이지: 최근 3분 추이. 카드 한 장의 가운데 가로축을 중심으로 위(속도)·아래(RPM) 막대가 그려지고,
+     * 위에는 엔진 부하(0~100%)를 반투명 흰색 fill 로, 아래에는 토크(Nm)를 초록 선 그래프로 겹쳐 그린다.
      * 오른쪽 끝이 지금, 왼쪽이 3분 전 — 새 표본이 들어오면 왼쪽으로 흐른다. 0.5초마다 한 점(360점=3분).
      */
     private void f1Trace() {
@@ -980,24 +985,37 @@ final class Ui {
         g.rect(x, y, w, h, 12, F1_PANEL);
         g.frame(x, y, w, h, 12, F1_EDGE);
         int n = f1TrN;
-        float mxS = Float.NaN, mxR = Float.NaN, sumS = 0, sumR = 0;
+        float mxS = Float.NaN, mxR = Float.NaN, mxT = Float.NaN, sumS = 0, sumR = 0;
         int cntS = 0, cntR = 0;
         for (int k = 0; k < n; k++) {
             int idx = (f1TrHead - 1 - k + F1_TR_N * 2) % F1_TR_N;
-            float sv = f1TrSpd[idx], rv = f1TrRpm[idx];
+            float sv = f1TrSpd[idx], rv = f1TrRpm[idx], tv = f1TrTq[idx];
             if (!Float.isNaN(sv)) { if (Float.isNaN(mxS) || sv > mxS) mxS = sv; sumS += sv; cntS++; }
             if (!Float.isNaN(rv)) { if (Float.isNaN(mxR) || rv > mxR) mxR = rv; sumR += rv; cntR++; }
+            if (!Float.isNaN(tv) && (Float.isNaN(mxT) || tv > mxT)) mxT = tv;
         }
-        // 윗줄: 왼쪽 속도(시안)·현재 값·최대/평균 / 오른쪽 RPM(노랑)·현재 값·최대/평균
+        // 오른쪽 끝(가장 새 표본) = 지금 값. 머리줄 숫자도 그래프 끝값과 맞춘다.
+        float curS = Float.NaN, curR = Float.NaN, curL = Float.NaN, curT = Float.NaN;
+        if (n > 0) {
+            int ci = (f1TrHead - 1 + F1_TR_N) % F1_TR_N;
+            curS = f1TrSpd[ci]; curR = f1TrRpm[ci]; curL = f1TrLoad[ci]; curT = f1TrTq[ci];
+        }
+        // 윗줄: 왼쪽 속도(시안) / 가운데 부하(흰색)·토크(초록) / 오른쪽 RPM(노랑)
         float lx = x + 16;
         float tw = g.text("속도", lx, y + 26, 15, F1_CYAN, true, Gx.LEFT, 40);
-        float vwS = g.val(m.text("spd"), "km/h", lx + tw + 10, y + 27, 22, 11, F1_CYAN, Gx.LEFT, 120);
+        float vwS = g.val(Float.isNaN(curS) ? null : Fmt.dec(curS, 0), "km/h", lx + tw + 10, y + 27, 22, 11, F1_CYAN, Gx.LEFT, 120);
         if (cntS > 0) g.text("최대 " + Fmt.dec(mxS, 0) + " · 평균 " + Fmt.dec(sumS / cntS, 0), lx + tw + 10 + vwS + 14, y + 26, 12, F1_DIM, false, Gx.LEFT, 260);
         float rx = x + w - 16;
         float rw0 = g.width("RPM", 15, true);
-        float vwR = g.val(m.text("rpm"), "rpm", rx, y + 27, 22, 11, F1_AMBER, Gx.RIGHT, 120);
+        float vwR = g.val(Float.isNaN(curR) ? null : Fmt.dec(curR, 0), "rpm", rx, y + 27, 22, 11, F1_AMBER, Gx.RIGHT, 120);
         g.text("RPM", rx - vwR - 10, y + 26, 15, F1_AMBER, true, Gx.RIGHT, 40);
         if (cntR > 0) g.text("최대 " + Fmt.dec(mxR, 0) + " · 평균 " + Fmt.dec(sumR / cntR, 0), rx - vwR - 10 - rw0 - 14, y + 26, 12, F1_DIM, false, Gx.RIGHT, 260);
+        String sa = "부하 " + (Float.isNaN(curL) ? Gx.NONE : Fmt.dec(curL, 0)) + "%";
+        String sb = "토크 " + (Float.isNaN(curT) ? Gx.NONE : Fmt.dec(curT, 0)) + " Nm";
+        float wa = g.width(sa, 12, false), wb = g.width(sb, 12, false);
+        float c0 = x + w / 2 - (wa + 12 + wb) / 2;
+        g.text(sa, c0, y + 26, 12, F1_INK, false, Gx.LEFT, 999);
+        g.text(sb, c0 + wa + 12, y + 26, 12, F1_GREEN, false, Gx.LEFT, 999);
         // 그래프 영역: 왼쪽 눈금 50, 오른쪽 14, 위 머리줄 40, 아래 시간 라벨 22
         float px0 = x + 50, pw = w - 64, py0 = y + 40, ph = h - 62;
         float cy = py0 + ph / 2f;
@@ -1005,23 +1023,50 @@ final class Ui {
         for (int i = 1; i < 4; i++) g.rect(px0, py0 + ph * i / 4f, pw, 1, 0, F1_TRACK);
         for (int i = 1; i < 6; i++) g.rect(px0 + pw * i / 6f, py0, 1, ph, 0, F1_TRACK);
         g.rect(px0, cy - 1, pw, 2, 0, F1_EDGE);
-        float hiS = f1NiceHi(mxS, 40f, 20f, 240f), hiR = f1NiceHi(mxR, 1500f, 500f, 6000f);
+        float hiS = f1NiceHi(mxS, 40f, 20f, 240f), hiR = f1NiceHi(mxR, 1500f, 500f, 6000f), hiT = f1NiceHi(mxT, 100f, 100f, 600f);
         g.text(Fmt.dec(hiS, 0), px0 - 6, py0 + 10, 10, F1_CYAN, false, Gx.RIGHT, 40);
         g.text("0", px0 - 6, cy + 4, 10, F1_DIM, false, Gx.RIGHT, 40);
         g.text(Fmt.dec(hiR, 0), px0 - 6, py0 + ph, 10, F1_AMBER, false, Gx.RIGHT, 40);
         float dx = pw / (F1_TR_N - 1), bw = Math.max(1.5f, dx - 0.3f);
+        float half = ph / 2f;
         for (int k = 0; k < n; k++) {
             int idx = (f1TrHead - 1 - k + F1_TR_N * 2) % F1_TR_N;
             float bx = px0 + pw - (k + 1) * dx;
             float sv = f1TrSpd[idx];
             if (!Float.isNaN(sv)) {
-                float hh = ph / 2f * Math.min(1f, Math.max(0f, sv / hiS));
+                float hh = half * Math.min(1f, Math.max(0f, sv / hiS));
                 if (hh > 0.5f) g.rect(bx, cy - hh, bw, hh, 0, F1_CYAN);
             }
             float rv = f1TrRpm[idx];
             if (!Float.isNaN(rv)) {
-                float hh = ph / 2f * Math.min(1f, Math.max(0f, rv / hiR));
+                float hh = half * Math.min(1f, Math.max(0f, rv / hiR));
                 if (hh > 0.5f) g.rect(bx, cy + 1, bw, hh, 0, rv >= 4200 ? F1_RED : F1_AMBER);
+            }
+        }
+        // 위(속도 막대 위)에 엔진 부하 0~100% 를 반투명 흰색 fill 로 덮는다
+        for (int k = 0; k < n; k++) {
+            int idx = (f1TrHead - 1 - k + F1_TR_N * 2) % F1_TR_N;
+            float lv = f1TrLoad[idx];
+            if (Float.isNaN(lv)) continue;
+            float hh = half * Math.min(1f, Math.max(0f, lv / 100f));
+            if (hh > 0.5f) g.rect(px0 + pw - (k + 1) * dx, cy - hh, bw, hh, 0, F1_LOAD_FILL);
+        }
+        // 아래(RPM 막대 위)에 토크(Nm)를 초록 선 그래프로 겹친다
+        if (n > 0) {
+            Path tp = new Path();
+            boolean on = false, any = false;
+            for (int k = n - 1; k >= 0; k--) {
+                int idx = (f1TrHead - 1 - k + F1_TR_N * 2) % F1_TR_N;
+                float tv = f1TrTq[idx];
+                if (Float.isNaN(tv)) { on = false; continue; }
+                float c = Math.max(0f, Math.min(hiT, tv));
+                float px = px0 + pw - k * dx, py = cy + 2 + (half - 2) * c / hiT;
+                if (on) tp.lineTo(px, py); else { tp.moveTo(px, py); on = true; }
+                any = true;
+            }
+            if (any) {
+                g.path(tp, 4.2f, F1_BG);
+                g.path(tp, 2.2f, F1_GREEN);
             }
         }
         g.text("3분 전", px0, y + h - 8, 10, F1_DIM, false, Gx.LEFT, 60);
