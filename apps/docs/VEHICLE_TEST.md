@@ -1,7 +1,7 @@
 # 실차 로그 검증 결과 (2026-12-28)
 
 대상: 2018 Kia Stinger 2.2 디젤, LGE `koecn` 5세대 내비 (Android 4.2.2)
-앱: v3.4.9 (versionCode 34) · 블루투스 Vgate iCar Pro 2S / USB OBDLink EX (1·2장 실차 데이터는 v2.0 로그 기준)
+앱: v3.4.10 (versionCode 35) · 블루투스 Vgate iCar Pro 2S / USB OBDLink EX (1·2장 실차 데이터는 v2.0 로그 기준)
 
 > 차량 주행 로그 원본(CSV, `sig_*.csv`, `hook.log`, `usb_grant.log`)은 저장소에 포함하지 않습니다.
 > 아래는 로그에서 확인한 사실과 남은 과제만 정리한 것입니다.
@@ -210,6 +210,15 @@
 - **개선**: `left` 고주파 출렁임(45.5~56.5L, 1,251회 ≥0.5L) → `Model.fuelSample` 시간 기준 0.5L/분 제한(60초 이상 간격은 표본당 0.5L). 부스트 게이지 −0.8~+2.0 bar, F1 차압 그래프 60~300 hPa 가변. 18:29 `7E804410C0C58` 26초 12,000줄 폭주로 ATMA 6회 중단 → 영구 SILENT 대신 60초 뒤 ALL 필터 재시도(무송신).
 - **한계**: `maf` 대체(`22ED01` d[7]×rpm÷5067)는 고부하 21표본에서 d[7]=255 포화 → 하한값 가능. `obd raw` 12000줄 상한은 정상 sniff 약 100초에 도달. `avg`·`oil`·`thr`·`inj`·`tq`는 빈칸.
 - **시험**: CoreTest **1241 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**(21개 파일), ThemeShot **154 checks, 0 failed, 0 layout problems**. `README.md` 0zf절 참고.
+
+## 3-21. v3.4.10 저녁 로그 재점검 (2026-12-30, `22ED05` d[22] 기어·원문 상한 뒤 `obd msg`)
+
+- **로그**: `drive_20261230_3.csv` 20:47~21:37 구간 1,525행(62.683 km·최고 120 km/h), `sig_20261230.csv` 저녁분(v3.4.9 APK, sniff 고정).
+- **v3.4.9 검증**: `left` 1,520표본에서 0.5L 이상 변동 0회, 49.0→45.874L(-3.126L) vs `used` 3.014L.
+- **해석 정정**: `22ED05` d[22]는 `2201A0` d[21]과 162쌍 중 160쌍 일치(0=P/N, 1=1단, 2=2단) → 기어 단수[검증]. d[27]은 7→10→9→8(범위 6~10, 상태 [미확인]), `22ED01` d[27]은 96~131(131→96 급강하).
+- **저녁 실측**: rail 최대 1696.8 bar(2668rpm), boost 1.716 bar, `ctq` 437.647 Nm, flow 29.282 L/h, `maf` 134.269 g/s(d[7]=255 포화 17표본 추가, 합계 38), dp 145.9 hPa, soot 3.88→7.38 g.
+- **개선**: `obd raw` 12000줄 상한 도달(20:48:51, ~100초) 뒤 완성 OBD 응답을 `obd msg <CMD> <HEX>`로 key별 1초 1개·최대 30000줄 기록(`ObdLink.logCompactMsg`, CAN 송신 없음).
+- **시험**: CoreTest **1241 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**(21개 파일), ThemeShot **154 checks, 0 failed, 0 layout problems**. `README.md` 0zg절 참고.
 
 ## 3-8. 아래는 v2.0 로그에서 남은 문제 (참고)
 

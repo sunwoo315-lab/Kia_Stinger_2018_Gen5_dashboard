@@ -5,9 +5,9 @@
 
 - 패키지: `com.stinger.dashboard`
 - 런처 액티비티: `com.stinger.dashboard.MainActivity`
-- 현재 릴리스: **v3.4.9 (versionCode 34)** — [`dashboard.apk`](dashboard.apk)
-- APK SHA-256: `16149F8DF66D0315A7DE0710D13A534ED3EFA8F32C7A83E3AC407E0710954E85`
-- CoreTest: **1241 checks, 0 failed** (PC 계산 시험) — 응답 혼입·엿듣기·전체 CAN(0x316/0x329/0x492)·22xx 엿듣기 해독(2201A0 RPM·22ED29 황·22B002 전압/거리·22ED05 크랭크 토크·22ED03 촉매 온도 대체·22ED01/22E0F1 냉각수·22ED01 MAP/부스트·페달·22ED03 EGT·22E001 엔진오일 대체)·22ED01 d5 레일압·d7 공기량(rpm)·d18 연료량(rpm)·22ED94 d4/d5/d6 예비(v3.4.5)·d19 bv 제외·22ED05 d31 해석 보류(v3.4.6)·turbo 삭제·oil CAN 0x492 통일·UI 페이지 분류(v3.4.7)·멀티 테마(분석/F1/시계)·F1 가변 눈금·그래프(부스트·차압·배터리·공기량)(v3.4.8)·연료 시간 기준 필터·부스트 +2.0 bar·F1 차압 가변 눈금·ATMA 60초 재시도(v3.4.9)·공존 무송신(ATCFC0 필수·주기 무송신 엿보기·SNIFF 고정)·UI 강화(UiFx)·자동 화면(AutoShow)·출처 대체·연비 끊김 제외·하루 CSV·시동 중 OBD 미연결 60초 종료 시험 포함
+- 현재 릴리스: **v3.4.10 (versionCode 35)** — [`dashboard.apk`](dashboard.apk)
+- APK SHA-256: `731BE83CA50650C686C168B33BCCA68D8E253D880DBA960B656754B76ACB858B`
+- CoreTest: **1241 checks, 0 failed** (PC 계산 시험) — 응답 혼입·엿듣기·전체 CAN(0x316/0x329/0x492)·22xx 엿듣기 해독(2201A0 RPM·22ED29 황·22B002 전압/거리·22ED05 크랭크 토크·22ED03 촉매 온도 대체·22ED01/22E0F1 냉각수·22ED01 MAP/부스트·페달·22ED03 EGT·22E001 엔진오일 대체)·22ED01 d5 레일압·d7 공기량(rpm)·d18 연료량(rpm)·22ED94 d4/d5/d6 예비(v3.4.5)·d19 bv 제외·22ED05 d31 해석 보류(v3.4.6)·turbo 삭제·oil CAN 0x492 통일·UI 페이지 분류(v3.4.7)·멀티 테마(분석/F1/시계)·F1 가변 눈금·그래프(부스트·차압·배터리·공기량)(v3.4.8)·연료 시간 기준 필터·부스트 +2.0 bar·F1 차압 가변 눈금·ATMA 60초 재시도(v3.4.9)·`22ED05` d22 기어·원문 상한 뒤 `obd msg`(v3.4.10)·공존 무송신(ATCFC0 필수·주기 무송신 엿보기·SNIFF 고정)·UI 강화(UiFx)·자동 화면(AutoShow)·출처 대체·연비 끊김 제외·하루 CSV·시동 중 OBD 미연결 60초 종료 시험 포함
 - 로그 재생 시험: 실제 `sig_*.csv` 21개 **487 checks, 0 failed** (`app/replay.ps1`; 12-30 v3.4.3 공존 세션 포함)
 
 ## ⚠️ 내비 단독 OBD / P-CAN 한계와 MICOM 분석 (2026-12-29)
@@ -103,7 +103,7 @@ SD 부팅 훅(`stinger_hook.sh`)은 ROM 영역인 [`../rom/build/stinger_hook_v2
   0x5D7의 평균 연비 자리는 2026-12-28 로그 138건 모두 0이었고, 엔진 CAN(`0x88xx`)은 오지 않습니다. 그래서 RPM·냉각수·부스트·DPF·TPMS 등은 OBD 어댑터가 필요합니다.
 - v3.3 기본 출처는 OBD이고 `0x88xx`를 거치는 CAN(0x316·0x329·0x492·0x200·0x111·0x112·0x545·0x547·0x549·0x593)은 뒤의 대체입니다(0x492 `DpfLampStat`은 직접 고를 때만). 엿듣기(ATMA ALL) 중에는 11비트 CAN에서 직접 받은 0x316(RPM)·0x329(냉각수)·0x492(부스트·엔진오일)가 대체 출처로 들어옵니다. `시동 후 연비`와 `계기판 평균 연비`는 별도 항목·CSV 열이며 서로 대체하지 않습니다.
 - 다른 OBD 진단기 공존(v2.2~v3.3): 응답에 남의 프레임이 섞이면 즉시 능동 요청을 멈추고 ELM327 `ATMA`로 엿듣습니다. v3.3은 `ATCM000`(마스크 0)으로 모든 CAN ID를 통과시켜 **전체 11비트 CAN(ATMA ALL)**을 받습니다(이를 거절하면 `ATCRA`(인자 없음)/`ATAR` → 7EX → 7E8, 버퍼 넘침이 잦으면 7E8로 좁힘).
-  다른 OBD 통신이 10초 끊기면 능동 요청 1회 재시도(연속 충돌 시 20→40→60초). 엿듣기 중 OBD 7E0~7EF 응답과 일반 CAN 0x316(RPM)·0x329(냉각수)·0x492(부스트·오일)를 같은 값 자리에 넣고, OBD·일반 11비트 CAN 원문을 `obd raw`로 남깁니다(연결당 12000줄 상한, 상한 도달 시 한 줄 기록). 상세·실차 확인 항목은 [`docs/DOUBLE_OBD.md`](docs/DOUBLE_OBD.md)
+  다른 OBD 통신이 10초 끊기면 능동 요청 1회 재시도(연속 충돌 시 20→40→60초). 엿듣기 중 OBD 7E0~7EF 응답과 일반 CAN 0x316(RPM)·0x329(냉각수)·0x492(부스트·오일)를 같은 값 자리에 넣고, OBD·일반 11비트 CAN 원문을 `obd raw`로 남깁니다(연결당 12000줄 상한, 상한 도달 시 한 줄 기록; v3.4.10부터 상한 뒤 완성 메시지를 `obd msg <CMD> <HEX>`로 key별 1초 1개·최대 30000줄 기록). 상세·실차 확인 항목은 [`docs/DOUBLE_OBD.md`](docs/DOUBLE_OBD.md)
 - UI 강화(v2.3~v3.0): `신호 확인 → 연결`에서 `UI 강화`를 켜면 수치에 따라 바와 숫자가 강조됩니다(기본 꺼짐, 설정 저장).
   RPM 오름(주황)/내림(파랑)/고회전(빨강), 부스트·DPF 잔량 바 구간 색과 끝 띠·잔상(둘 다 막대 색을 따라감), 냉각수 정상 85~95°C 밖 강조, 에코 화면 등급 색·막대 강조.
   디젤 기준: RPM 2200부터 주황·3000부터 빨강(색은 1초 유지), DPF 잔량 12 g 초과 주황·16 g(재생 시도선)부터 빨강, 냉각수 85~95°C 정상.
@@ -198,6 +198,14 @@ ADB가 켜진 개발 모드에서는 `adb install -r dashboard.apk`로도 설치
   [`app/assets/NOTICE.txt`](app/assets/NOTICE.txt)와 루트 [`../NOTICE.md`](../NOTICE.md)에 있습니다.
 - Stinger 2.2 디젤 UDS/DID 정의 일부는 **OBDb/Kia-Stinger** (CC BY-SA 4.0, https://github.com/OBDb/Kia-Stinger), 부스트 MAP·냉각수 후보 자리 확인에는 OBDb Kia K5 signalset(CC BY-SA 4.0)을 참고했습니다.
 
+
+## v3.4.10 저녁 로그 재점검 요약
+
+- **v3.4.9 검증**: 저녁 20:47~21:37(1,525행·62.68 km)에서 `left` 0.5L 이상 변동 0회(오후 1,251회), 49.0→45.874L(-3.126L) vs used 3.014L.
+- **`22ED05` d[22] = 기어 단수[검증]**: `2201A0` d[21]과 162쌍 중 160쌍 일치(0=P/N, 1=1단, 2=2단). d[27]은 6~10 상태[미확인].
+- **원문 상한 보완**: `obd raw` 12000줄 상한(20:48:51, ~100초) 뒤 완성 OBD 응답을 `obd msg <CMD> <HEX>`로 key별 1초 1개·최대 30000줄 기록(`ObdLink.logCompactMsg`, CAN 송신 없음).
+- **저녁 실측**: rail 최대 1696.8 bar, boost 1.716 bar, `ctq` 437.647 Nm, flow 29.282 L/h, `maf` 134.269 g/s(d[7]=255 포화 17표본 추가·합계 38), dp 145.9 hPa, soot 3.88→7.38 g.
+- **검증**: CoreTest **1241 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**, ThemeShot **154 checks, 0 failed**. 버전 versionCode 35 / versionName 3.4.10, APK SHA-256 `731BE83CA50650C686C168B33BCCA68D8E253D880DBA960B656754B76ACB858B`. 상세는 [`docs/CHANGELOG.md`](docs/CHANGELOG.md) 0zg절.
 
 ## v3.4.9 실차 로그 분석 반영 요약
 

@@ -1,7 +1,7 @@
 # 스팅어 대시보드 앱 변경 기록
 
 대상: `apps/app` (원래 로컬 작업 경로: `stinger-dashboard\app`)
-마지막 빌드: v3.4.9 (versionCode 34), 2026-12-30
+마지막 빌드: v3.4.10 (versionCode 35), 2026-12-30
 
 이 문서는 앱 작업 이력과 OBD 요청표·제약을 기록한 것이다(저장소에서는 `apps/docs/CHANGELOG.md`).
 SD카드로 주행 기록을 옮기는 방법은 [`../sd-card/README.md`](../sd-card/README.md), 실차 검증 요약은 [`VEHICLE_TEST.md`](VEHICLE_TEST.md)에 있다.
@@ -401,7 +401,7 @@ v2.9에 대한 지적 5건을 코드와 실차 로그로 다시 확인했고 모
 - **전체 CAN 엿듣기(ATMA ALL)**: `Elm.monitorStart`가 먼저 `ATCM000`(CAN 마스크 0=모든 ID 통과)을 보내고, 이를 거절하는 어댑터는 `ATCRA`(인자 없음) 또는 `ATAR`로 수신 필터를 기본(전체)으로 되돌린 뒤 `ATMA`를 보낸다. 이 명령을 거절하는 어댑터만 `7EX` → `7E8`로 물러나고, 버퍼 넘침 등으로 ATMA가 자주 끊기면 `SniffRetry`가 `7E8`로 좁힌다. 7A8/7CE를 따로 5초씩 엿보던 창은 전체 수신에 포함되므로 없앴다.
 - **일반 CAN 디코딩**: `Sniffer`가 11비트 CAN 프레임(29비트·잡음 줄 거부)을 받아 `0x316`(RPM)·`0x329`(냉각수)·`0x492`(부스트·엔진오일)를 `Model.frame`에 넣는다. 값은 기존 CAN 대체 출처가 읽는다: `0x316` 데이터[2..3] 리틀엔디언×0.25 rpm, `0x329` 데이터[1]×0.75−48°C, `0x492` `F_BOOST`·데이터[4]×0.75−40°C. OBD 값이 살아 있으면 OBD 우선, 2.5초 넘게 오래되면 CAN 대체가 표시된다. 일반 CAN은 같은 ID를 25Hz 이하로만 UI에 전달.
   - 자리·식 근거: `MICOM_GATE_REPORT.md` 3.3절(`0x8861`→`0x316`, `b4..b5=b5<<8|b4`; `0x8862`→`0x329`, `b3=TempEng`; `0x8866`→`0x492`, `b4[7:4]..b5=BstPre`, `b6=EngOilTemp`)와 opendbc/CarGeek(`0x316` `16|16@1+ ×0.25`). **이 차 OBD 포트의 실제 `0x316` 원문과 OBD 010C 대조는 다음 주행 로그로 확인할 항목**이다.
-- **진단 로그**: `obd raw`가 OBD 헤더와 일반 11비트 CAN 원문을 모두 남긴다. 연결당 상한 1200→**12000줄**이고, 상한에 닿으면 `obd raw 상한 12000줄 도달 …` 한 줄을 남긴 뒤 그 연결의 원문 기록만 멈춘다.
+- **진단 로그**: `obd raw`가 OBD 헤더와 일반 11비트 CAN 원문을 모두 남긴다. 연결당 상한 1200→**12000줄**이고, 상한에 닿으면 `obd raw 상한 12000줄 도달 …` 한 줄을 남긴 뒤 그 연결의 원문 기록만 멈춘다. **v3.4.10**: 상한 뒤에도 완성된 OBD 응답을 `obd msg <CMD> <HEX>`로 key별 1초 1개·최대 30000줄까지 요약 기록한다(`ObdLink.logCompactMsg`).
 - **UI 오탐·문구**: `Core.noEngineSignal()`은 OBD가 `연결됨…`이면 거짓이다. 엿듣기 중 RPM이 아직 없으면 주행 화면에 `OBD 엿듣는 중 · RPM은 CAN 0x316에서 기다리는 중`을 흐린 글씨로 보여 준다. 신호 확인 하단은 `기록 중 · 수신 N/51 · 확인 M/51`로 바꿨다(수신=현재 값이 표시되는 항목 수, 확인=사용자가 "값이 맞으면 누르기"로 표시한 `Cfg.ok` 수). `확인`은 원래부터 사용자 확인 표시 수였는데 오해를 만들었다.
 - **CSV 하루 한 파일 이어쓰기**:
   - 주행: `StingerDash/2026-12/drive_20261229.csv`. 같은 날 재시작·재부팅·5분 이상 공백에도 이어 쓰고, 헤더는 파일이 새로 생길 때만 한 번. 기존 파일 첫 줄이 현재 `Drive.header()`와 다르면(항목이 바뀐 업데이트) 그날 `drive_20261229_2.csv`·`_3`을 새 헤더로 시작하고 이전 헤더 파일은 건드리지 않는다. 날짜가 바뀔 때만 다음 날 파일로 간다.
@@ -673,6 +673,18 @@ Veloster N 대시보드(`reikop/veloster-n-dashboard`)의 `05-performance`·`01-
 - **시험**: CoreTest **1241 checks, 0 failed**(v3.4.9 +9: 연료 고주파/시간 제한 4·SniffRetry 60초 재시도 4 + 기존 retry 시험 1개 대체), 로그 재생 **487 checks, 0 failed**(21개 파일), ThemeShot **154 checks, 0 failed, 0 layout problems**.
 - **버전**: versionCode 34 / versionName 3.4.9. APK SHA-256 `16149F8DF66D0315A7DE0710D13A534ED3EFA8F32C7A83E3AC407E0710954E85`(MD5 `B0F5C833F8DBE1E46F642296953B1282`). 로컬 `dashboard.apk`, `E:\dashboard.apk`에 넣었다(이전 E: v3.4.8 파일은 임시 `dashboard-v3.4.8-E-backup.apk`로 백업). 부팅 훅·로그 스크립트 변경 없음(최종 훅 SHA-256 `68A610CE…` 그대로).
 
+## 0zg. v3.4.10 저녁 로그 재점검 (versionCode 35, 2026-12-30 — v3.4.9 검증, `22ED05` d[22] 기어 단수 확인, 원문 상한 뒤 `obd msg` 요약 기록)
+
+20:47~21:37 저녁 주행(`drive_20261230_3.csv` 1,525행, 62.683 km·최고 120 km/h)과 `sig_20261230.csv` 저녁분을 확인했다. v3.4.9 APK(versionCode 34)로 기록됐고 전 세션 sniff 고정(우리 `obd rx`/`probe` 0건)이었다.
+
+- **v3.4.9 연료 필터 검증**: `left` 1,520표본에서 0.5L 이상 변동 **0회**(오후 이전 앱 1,251회), 49.0→45.874L(-3.126L)가 `used` 3.014L와 일치. 고주파 `22B002` d[4] 값 93~112 출렁임을 잘 막았다.
+- **`22ED05` d[22] = 기어 단수[검증]**: 저녁 raw에서 같은 시각 `2201A0` d[21]과 162쌍 중 160쌍 일치(0=P/N, 1=1단, 2=2단; 2쌍은 변속 전환 순간). 이전 해석(P/N=0 vs D=1)을 기어 단수로 정정. 앱은 이미 `2201A0` d[21]을 쓰므로 동작 변경 없음.
+- **`22ED05` d[27]**: 저녁에 7→10→9→8로 변해 범위 6~10(상태/모드 [미확인]). `22ED01` d[27]은 저녁 96~131(20:46~20:48 사이 131→96 급강하)로 연료온도 정의는 여전히 [정황].
+- **저녁 실측**: 부스트 최대 1.716 bar(20:56:13·2403rpm·100% 부하), 레일 최대 **1696.8 bar**(21:16:59·2668rpm·`22ED01` d[5]=168), `ctq` 437.647 Nm, `flow` 29.282 L/h, `dp` 145.9 hPa, `soot` 3.88→7.38 g(재생 없음). `maf` 대체는 다시 17표본에서 `22ED01` d[7]=255 포화(오후·저녁 합계 38표본, 최대 표시 134.269 g/s) → 하한값 가능[추정].
+- **원문 상한 뒤 `obd msg` 요약 기록(`ObdLink.logCompactMsg`)**: `obd raw` 12000줄 상한이 저녁에도 연결 후 약 100초(20:48:51)에 걸려 고부하 구간 원문이 사라졌다. v3.4.10부터 상한 뒤에도 완성된 OBD 응답을 `obd msg <CMD> <HEX>`로 **명령(key)마다 1초에 1개, 연결당 최대 30000줄**까지 기록한다(raw 프레임 재조립 없이 완성 데이터만; CAN 송신 없음, sniff 고정 유지). 원문 12000줄 상한 자체는 그대로다.
+- **시험**: CoreTest **1241 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**(21개 파일), ThemeShot **154 checks, 0 failed, 0 layout problems**.
+- **버전**: versionCode 35 / versionName 3.4.10. APK SHA-256 `731BE83CA50650C686C168B33BCCA68D8E253D880DBA960B656754B76ACB858B`(MD5 `2949F966EB93F1C7C4D593133C4DFA47`). 로컬 `dashboard.apk`, `E:\dashboard.apk`에 넣었다(이전 E: v3.4.9 파일은 임시 `dashboard-v3.4.9-E-backup.apk`로 백업). 부팅 훅·로그 스크립트 변경 없음.
+
 ## 1. 무엇을 바꿨나 (요약)
 
 ### 배경
@@ -762,7 +774,7 @@ Veloster N 대시보드(`reikop/veloster-n-dashboard`)의 `05-performance`·`01-
 | `22ED03` | 7E0 | 2분 | 재생 후 주행거리 = BE24(ED03 d[45:48]) × 0.256 km, 차압(다른 식) = ED03 d[36] × 4.31373 hPa (v1.9에서 2분); 촉매 온도 대체 = ED03 d[37] × 4.7098 + 99 °C (1차), ED03 d[38] × 4.7098 + 99 °C (2차) (v3.4.2); 배기가스 온도 대체[추정] = ED03 d[38] × 4.7098 + 99 °C (v3.4.4) |
 | `22ED27` | 7E0 | 30초 | 배터리 전류 = BE16S(ED27 d[32:34]) × 0.1 A, 전압 = BE16(ED27 d[34:36]) × 0.001 + 6 V, 온도 = BE16(ED27 d[36:38]) × 0.5 − 40 °C, 잔량 = ED27 d[9] %, 수명 = ED27 d[10] %, 용량 = ED27 d[20] Ah. ED27 d[6:9]는 0xFF라 v3.2부터 ED27 d[32:38] 16-bit 블록, 0xFFFF는 값 없음 |
 | `22ED29` | 7E0 | 60초 | DPF 총 황(Sulfur) = BE16(ED29 d[0:2]) × 0.15259 mg (v3.4.1, OBDb STINGER_DPF_TOT_SULFUR_MASS, bix 생략=0 → d[0:2]) |
-| `22ED05` | 7E0 | 30초 | 크랭크 토크[추정·강함] = ED05 d[30] × 600/255 Nm (v3.4.1, 다른 현대/기아 OBDb 정의·실차 변동 근거; 12-30 오후 최대 437.647 Nm로 공식 440 Nm와 일치). v3.4.6 분석: ED05 d[31]은 토크 관련 신호[추정](지시 토크 확정 보류). 12-30 오후: ED05 d[22] P/N=0·D=1 후보, ED05 d[4] 0~255(급가속), ED05 d[27] 6/7/8 상태[미확인] |
+| `22ED05` | 7E0 | 30초 | 크랭크 토크[추정·강함] = ED05 d[30] × 600/255 Nm (v3.4.1, 다른 현대/기아 OBDb 정의·실차 변동 근거; 12-30 오후·저녁 최대 437.647 Nm로 공식 440 Nm와 일치). v3.4.6 분석: ED05 d[31]은 토크 관련 신호[추정](지시 토크 확정 보류). **ED05 d[22]는 기어 단수[검증]**(12-30 저녁 `2201A0` d[21]과 162쌍 중 160쌍 일치; 0=P/N, 1=1단, 2=2단), ED05 d[4] 0~255(급가속), ED05 d[27] 6~10 상태[미확인] |
 | `0142` | 7E0 | 30초 | 제어기 전압 = BE16(0142 d[0:2]) × 0.001 V. `22ED27` 전압이 무효일 때 대체 |
 | `22C00B` | 7A0 | 30초 | 타이어 압력 = C00B d[4]/d[8]/d[12]/d[16] × 0.199098 psi, 온도 = C00B d[5]/d[9]/d[13]/d[17] − 50 °C. raw 0/255는 값 없음(화면 `연결 중`). v2.0에서 30초 |
 | `22B002` | 7C6 | 60초 | 연료잔량 = B002 d[4] × 0.5 L. 최근 5표본 중앙값 + **표본 간격 60초 미만이면 경과 시간 비례 최대 0.5 L/분, 60초 이상이면 표본당 0.5 L 제한**(v3.4.9, 엿듣기 1~2Hz 출렁임 대응), 5분 넘게 표본이 없거나 16L 초과 점프는 새 기준값(v2.1); 계기전압 대체 = B002 d[5]/12.8 V, 누적거리 대체 = BE24(B002 d[6:9]) km (v3.4.1) |
@@ -915,12 +927,12 @@ Veloster N 대시보드(`reikop/veloster-n-dashboard`)의 `05-performance`·`01-
 ## 4. 빌드 결과
 
 - 명령: `powershell -ExecutionPolicy Bypass -File app\build.ps1`
-- CoreTest: **1241 checks, 0 failed** (v3.4.9 +9: 연료 고주파/시간 제한 4·SniffRetry 60초 재시도 4 + 기존 retry 시험 1개 대체), 로그 재생(`replay.ps1`): **487 checks, 0 failed** (21개 파일), 테마 화면 렌더(`ThemeShot`): **154 checks, 0 failed, 0 layout problems**
+- CoreTest: **1241 checks, 0 failed**, 로그 재생(`replay.ps1`): **487 checks, 0 failed** (21개 파일), 테마 화면 렌더(`ThemeShot`): **154 checks, 0 failed, 0 layout problems** (v3.4.10은 ObdLink 로그 보강만이라 시험 수 변화 없음)
 - APK: `stinger-dashboard/dashboard.apk` (= `app/out/dashboard.apk`)
-- 버전: versionCode 34, versionName 3.4.9, 서명 키 기존 `app/signing/dashboard.keystore` 그대로
-- SHA-256: `16149F8DF66D0315A7DE0710D13A534ED3EFA8F32C7A83E3AC407E0710954E85` (MD5 `B0F5C833F8DBE1E46F642296953B1282`)
+- 버전: versionCode 35, versionName 3.4.10, 서명 키 기존 `app/signing/dashboard.keystore` 그대로
+- SHA-256: `731BE83CA50650C686C168B33BCCA68D8E253D880DBA960B656754B76ACB858B` (MD5 `2949F966EB93F1C7C4D593133C4DFA47`)
 - 빌드마다 SHA-256이 달라진다(두 빌드를 풀어 비교: `classes.dex`·`MANIFEST.MF`·`.SF`·`.RSA` 바이트는 같고 zip 항목 시각만 다름). 해시는 최종 파일 기준으로 적는다.
-- `E:\dashboard.apk`(SD카드)에 v3.4.9를 넣었다. GitHub `main`·`double-obd`에 v3.4.9를 push하고 release `v3.4.9`에 APK를 올렸다. 이전 E: v3.4.8 파일은 `C:\Users\sunwoo\AppData\Local\Temp\opencode\dashboard-v3.4.8-E-backup.apk`로 백업. `E:\stinger_log.sh`는 v3.3 그대로이고 최종 `E:\stinger_hook.sh`(SHA-256 `68A610CE…`)도 변경 없음.
+- `E:\dashboard.apk`(SD카드)에 v3.4.10을 넣었다. GitHub `main`·`double-obd`에 v3.4.10을 push하고 release `v3.4.10`에 APK를 올렸다. 이전 E: v3.4.9 파일은 `C:\Users\sunwoo\AppData\Local\Temp\opencode\dashboard-v3.4.9-E-backup.apk`로 백업. `E:\stinger_log.sh`는 v3.3 그대로이고 최종 `E:\stinger_hook.sh`(SHA-256 `68A610CE…`)도 변경 없음.
 - `pctest.ps1`은 v3.4.8에서 `pc/android` 가짜 클래스를 보완해 컴파일된다. 다만 PcTest 본문은 v3.4 B안(60초 종료)과 오래된 `ask` 단추 기대 때문에 아직 통과하지 못한다. 테마 화면은 `ThemeShot`(실제 Ui로 렌더, 154 checks 통과)으로 확인한다. `build.ps1`은 CoreTest와 APK 빌드만 한다.
 
 ---

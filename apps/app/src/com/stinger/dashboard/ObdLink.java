@@ -133,6 +133,11 @@ final class ObdLink implements Elm.Pipe {
     private int rawLines;
     private boolean rawCapped;
     private static final int RAW_MAX = 12000;
+    /** v3.4.10: 원문 상한 뒤에도 완성된 OBD 메시지를 key별 1초에 1개씩 요약 기록한다. */
+    private static final int MSG_MAX = 30000;
+    private static final long MSG_MS = 1000;
+    private int msgLines;
+    private final Map<Integer, Long> msgAt = new HashMap<Integer, Long>();
     /** 일반 CAN 신호(0x000~0x7FF)를 UI로 넘기는 최소 간격(ms). 초당 수십~수백 프레임을 25Hz로 줄인다. */
     private static final long CAN_MS = 40;
     private final long[] canAt = new long[0x800];
@@ -156,6 +161,8 @@ final class ObdLink implements Elm.Pipe {
         sniffFilter = "ALL";
         rawLines = 0;
         rawCapped = false;
+        msgLines = 0;
+        msgAt.clear();
         tpmsValidLogged = false;
         sniffCount = 0;
         sniffDrops = 0;
@@ -869,9 +876,26 @@ final class ObdLink implements Elm.Pipe {
             notifyLine("obd raw " + clip(line.trim(), 160));
             if (rawLines == RAW_MAX && !rawCapped) {
                 rawCapped = true;
-                notifyLine("obd raw 상한 " + RAW_MAX + "줄 도달 → 이 연결의 원문 기록 중단");
+                notifyLine("obd raw 상한 " + RAW_MAX + "줄 도달 → 원문 기록 중단, 완성 메시지는 obd msg로 기록");
             }
         }
+    }
+
+    /**
+     * v3.4.10: 원문 12000줄 상한 뒤에도 완성된 OBD 응답을 `obd msg <CMD> <HEX>`로 남긴다.
+     * key(명령)마다 1초에 1개, 연결당 30000줄까지. 12-30 저녁 50분 주행에서 원문이 약 100초 만에
+     * 끝나 고부하 구간이 사라진 문제를 보완한다(raw 프레임 재조립 없이 완성 데이터만 기록).
+     */
+    private void logCompactMsg(Sniffer.Msg m, long t) {
+        if (!rawSniff || !rawCapped || m.key < 0x800 || msgLines >= MSG_MAX) return;
+        Long last = msgAt.get(m.key);
+        if (last != null && t - last < MSG_MS) return;
+        msgAt.put(m.key, t);
+        StringBuilder b = new StringBuilder(m.d.length * 2);
+        for (byte x : m.d) b.append(hex2(x & 255));
+        notifyLine("obd msg " + keyName(m.key) + " " + b);
+        msgLines++;
+        if (msgLines == MSG_MAX) notifyLine("obd msg 상한 " + MSG_MAX + "줄 도달 → 이 연결의 요약 기록 중단");
     }
 
     private void takeSniff(Sniffer.Msg m, long t) {
@@ -879,6 +903,7 @@ final class ObdLink implements Elm.Pipe {
         if (sniffLogged.add(m.key)) {
             notifyLine("obd sniff " + keyName(m.key) + " " + m.d.length + "B");
         }
+        logCompactMsg(m, t);
         // 일반 CAN은 같은 ID를 25Hz 이하로만 UI에 넘긴다. OBD 응답은 그대로 전달.
         if (m.key >= 0x800 || t - canAt[m.key] >= CAN_MS) {
             if (m.key < 0x800) canAt[m.key] = t;

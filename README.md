@@ -83,7 +83,7 @@ v3.0 화면이고, 실제 `Ui.java`를 PC 하니스에서 렌더한 그림입니
 - 자세한 사용법은 [`INSTALL.md`](INSTALL.md), [`docs/NAV_UPDATER_GUIDE.md`](docs/NAV_UPDATER_GUIDE.md). (`docs/ADB.md`는 v1 훅 역사 기록)
 
 ### 3. 대시보드 앱 (apps/)
-- Android 4.2.2(API 17)용 네이티브 대시보드 앱 `com.stinger.dashboard`. v3.4.9(versionCode 34) 릴리스 APK 포함(멀티 테마: 분석/F1/시계).
+- Android 4.2.2(API 17)용 네이티브 대시보드 앱 `com.stinger.dashboard`. v3.4.10(versionCode 35) 릴리스 APK 포함(멀티 테마: 분석/F1/시계).
 - 블루투스 ELM327(classic SPP)과 USB OBDLink EX(FTDI, Android 4.2.2 사용자 공간 USB-시리얼 드라이버)를 직접 읽습니다.
   - USB 권한 창이 없는 이 내비에서 루트 부팅 훅의 `UsbGrant`가 LGE `IUsbManager.getDeviceList(Bundle)`로 권한을 부여했으나, 최종 SD 훅(0w절)에서는 제거했습니다.
 - 표시 값 52개: RPM·속도·기어/락업·크랭크 토크(22ED05, [추정·강함])·부스트(`010B` MAP − `0133` 대기압)·MAF(`0110`)·냉각수·미션오일·엔진 오일(CAN `0x492`)·소모량/연비(시동 후 연비·계기판 평균 연비 분리)·DPF 잔량/황(22ED29)/온도/차압/재생 판정·TPMS 4바퀴·배터리·외기온·드라이브 모드·엔진 그룹 9개 등(v3.4.7에서 turbo 삭제).
@@ -105,6 +105,7 @@ v3.0 화면이고, 실제 `Ui.java`를 PC 하니스에서 렌더한 그림입니
 - v3.4.7: 정리 — `turbo` 항목·`0174` 요청 삭제(52개·CSV 60열), `oil` 정상·sniff 모두 CAN `0x492`만 사용(`015C`·`22E001` 제거), `docs/SNIFF_PIDS.md` 표에 `UI 표시`·`페이지` 열 추가(메인 36·신호 확인만 16) — CoreTest 1173 checks, 로그 재생 487 checks(21개 파일).
 - v3.4.8: 멀티 테마 — 분석(기존 5탭)/F1(주행+DPF 한 화면 게이지, 설정 버튼)/시계(시계·주행·DPF) 3테마, `State.theme` 저장, 신호 확인 `테마` 버튼, F1 가변 눈금(RPM 3000·200, SPEED 100·20, BOOST 0.5·0.1, 1분 갱신·역순 감소), 부스트·차압·배터리·공기량 그래프, GEAR/락업/순간분사량, 주행정보+평균연비·소모연료량, 시계 날짜·요일 — CoreTest 1229 checks, 로그 재생 487 checks, ThemeShot 렌더 133 checks.
 - v3.4.9: 12-30 오후 실차 로그 반영 — 연료 잔량 시간 기준 0.5L/분 제한(엿듣기 출렁임), 부스트 게이지 −0.8~+2.0 bar, F1 차압 60~300 hPa 가변, ATMA 6회 중단 후 60초 재시도(무송신), `ctq` 최대 437.647 Nm([추정·강함]), TPMS 실제 값 확인 — CoreTest 1241 checks, 로그 재생 487 checks(21개 파일), ThemeShot 154 checks.
+- v3.4.10: 저녁 로그 재점검 — v3.4.9 연료 필터 검증(0.5L 이상 변동 0회), `22ED05` d[22] 기어 단수[검증], `obd raw` 12000줄 상한 뒤 완성 응답을 `obd msg`로 key별 1초 1개·최대 30000줄 기록 — CoreTest 1241 checks, 로그 재생 487 checks, ThemeShot 154 checks.
 - 부팅 훅 최종 정리(APK 변경 없음): ADB_ON 기능·test 훅·root 프로브·USB OBD helper 제거. 정상 부팅은 USB를 건드리지 않고(`host already ok`), 이전 ADB_ON 잔여 상태만 부팅 초기에 1회 정리합니다. `stinger_log.sh`와 앱 설치·실행은 유지. SD `ADB_ON` 삭제, 최종 훅 SHA-256 `68A610CE…`.
 - ADB 직결 진단(2026-12-29): 내비 MICOM UART에서 `0x88xx` 없음, `TMU_ASK_CAN_DATA(0x0723)`·`ASK_CAN_DATA(0x8222)` 무응답, IVI 서비스에 엔진 OBD 경로 없음. 실차 MICOM 02.04.21(버전 바이트 `02 04 15`의 `0x15`=21) 표기 정정, 게이트 분석은 실차 02.04.21 기준 유효.
 - 자세한 기능·요청 타임테이블·빌드/설치·실차 검증·화면 상태는 [`apps/README.md`](apps/README.md), [`apps/docs/CHANGELOG.md`](apps/docs/CHANGELOG.md) 6절, [`apps/docs/VEHICLE_TEST.md`](apps/docs/VEHICLE_TEST.md).
@@ -136,6 +137,7 @@ v3.0 화면이고, 실제 `Ui.java`를 PC 하니스에서 렌더한 그림입니
 - 앱 v3.4.7: turbo 삭제·oil 정상/sniff 통일(CAN 0x492)·UI 페이지 분류표 — CoreTest 1173 checks, 로그 재생 487 checks(21개 파일); 고부하 MAF/flow/rail 정확도와 d[6]·d[8] 의미는 추가 실차 확인 필요
 - 앱 v3.4.8: 멀티 테마(분석/F1/시계)·F1 게이지 화면·하단 4블록·그래프 4종 — CoreTest 1229 checks, 로그 재생 487 checks, ThemeShot 133 checks; 실차에서 F1 화면의 그래프·눈금 동작 확인 필요
 - 앱 v3.4.9: 연료 출렁임 수정·부스트 +2.0 bar·F1 차압 가변 눈금·ATMA 60초 재시도 — CoreTest 1241 checks, 로그 재생 487 checks, ThemeShot 154 checks; 고부하 MAF d[7]=255 포화와 d[6]·d[8] 의미는 추가 확인 필요
+- 앱 v3.4.10: 저녁 로그 재점검·`22ED05` d22 기어[검증]·원문 상한 뒤 `obd msg` 요약 — CoreTest 1241 checks, 로그 재생 487 checks, ThemeShot 154 checks
 - 부팅 훅: ADB_ON/test/root probe 제거, 정상 부팅은 USB를 건드리지 않음(`host already ok`), 이전 ADB_ON 잔여 상태만 1회 정리 — 12-30 최종 훅 실행(`host already ok`)·v3.4.4 설치/실행 확인
 - ADB 직결 진단: MICOM UART `0x88xx` 0건, `0x0723`/`0x8222` 무응답, IVI 서비스 엔진 OBD API 없음; MICOM 02.04.21 표기 정정
 - 상세 수치: [`VALIDATION.json`](VALIDATION.json), [`rom/build/MANIFEST_V1.json`](rom/build/MANIFEST_V1.json)
