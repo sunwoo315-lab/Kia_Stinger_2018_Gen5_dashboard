@@ -1881,25 +1881,30 @@ public class CoreTest {
         is("analyze indexOf sig", 4, Theme.indexOf(Theme.ANALYZE, Theme.PAGE_SIG));
         is("analyze indexOf f1 page -1", -1, Theme.indexOf(Theme.ANALYZE, Theme.PAGE_F1_DRIVE));
 
-        // F1 테마: 게이지(1번) + 그래프(2번, GEAR 없이 그래프 4개를 한 열로) + 설정(신호 확인).
-        // 하단 탭바 대신 맨 위 왼쪽 F1 버튼으로 1번↔2번을 돌고, 구석의 설정 버튼으로 들어간다.
+        // F1 테마: 게이지(1번) + 최근 3분 속도/RPM 추이 그래프(2번) + 다이노 그래프(3번) + 설정(신호 확인).
+        // 하단 탭바 대신 맨 위 왼쪽 F1 버튼으로 1→2→3→1 로 돌고, 구석의 설정 버튼으로 들어간다.
         int[] f = Theme.pages(Theme.F1);
-        is("f1 3 pages", 3, f.length);
+        is("f1 4 pages", 4, f.length);
         is("f1 page0 f1 drive", Theme.PAGE_F1_DRIVE, f[0]);
-        is("f1 page1 f1 graphs", Theme.PAGE_F1_DPF, f[1]);
-        is("f1 page2 sig", Theme.PAGE_SIG, f[2]);
-        is("f1 tabs 3", 3, Theme.tabs(Theme.F1).length);
+        is("f1 page1 f1 trace", Theme.PAGE_F1_TRACE, f[1]);
+        is("f1 page2 f1 dyno", Theme.PAGE_F1_DYNO, f[2]);
+        is("f1 page3 sig", Theme.PAGE_SIG, f[3]);
+        is("f1 tabs 4", 4, Theme.tabs(Theme.F1).length);
         is("f1 tab0 게이지", "게이지", Theme.tabs(Theme.F1)[0]);
-        is("f1 tab1 그래프", "그래프", Theme.tabs(Theme.F1)[1]);
-        is("f1 tab2 설정", "설정", Theme.tabs(Theme.F1)[2]);
+        is("f1 tab1 추이", "추이", Theme.tabs(Theme.F1)[1]);
+        is("f1 tab2 다이노", "다이노", Theme.tabs(Theme.F1)[2]);
+        is("f1 tab3 설정", "설정", Theme.tabs(Theme.F1)[3]);
         is("f1 first f1 drive", Theme.PAGE_F1_DRIVE, Theme.first(Theme.F1));
         is("f1 has no eco", -1, Theme.indexOf(Theme.F1, Theme.PAGE_ECO));
-        is("f1 has graphs page", 1, Theme.indexOf(Theme.F1, Theme.PAGE_F1_DPF));
-        is("f1 has settings page", 2, Theme.indexOf(Theme.F1, Theme.PAGE_SIG));
-        is("f1 graphs cycles true", true, Theme.cycles(Theme.F1, Theme.PAGE_F1_DPF));
+        is("f1 has trace page", 1, Theme.indexOf(Theme.F1, Theme.PAGE_F1_TRACE));
+        is("f1 has dyno page", 2, Theme.indexOf(Theme.F1, Theme.PAGE_F1_DYNO));
+        is("f1 has settings page", 3, Theme.indexOf(Theme.F1, Theme.PAGE_SIG));
+        is("f1 trace cycles true", true, Theme.cycles(Theme.F1, Theme.PAGE_F1_TRACE));
+        is("f1 dyno cycles true", true, Theme.cycles(Theme.F1, Theme.PAGE_F1_DYNO));
         is("f1 settings cycles false", false, Theme.cycles(Theme.F1, Theme.PAGE_SIG));
-        is("f1 next page1 is graphs", Theme.PAGE_F1_DPF, Theme.nextAuto(Theme.F1, Theme.PAGE_F1_DRIVE));
-        is("f1 next page2 is gauge", Theme.PAGE_F1_DRIVE, Theme.nextAuto(Theme.F1, Theme.PAGE_F1_DPF));
+        is("f1 next page1 is trace", Theme.PAGE_F1_TRACE, Theme.nextAuto(Theme.F1, Theme.PAGE_F1_DRIVE));
+        is("f1 next page2 is dyno", Theme.PAGE_F1_DYNO, Theme.nextAuto(Theme.F1, Theme.PAGE_F1_TRACE));
+        is("f1 next page3 is gauge", Theme.PAGE_F1_DRIVE, Theme.nextAuto(Theme.F1, Theme.PAGE_F1_DYNO));
 
         // 시계 테마: 시계·주행·DPF 3페이지
         int[] c = Theme.pages(Theme.CLOCK);
@@ -1920,9 +1925,11 @@ public class CoreTest {
         is("auto analyze drive next dpf", Theme.PAGE_DPF, Theme.nextAuto(Theme.ANALYZE, Theme.PAGE_DRIVE));
         is("auto analyze f1 page not cycles", false, Theme.cycles(Theme.ANALYZE, Theme.PAGE_F1_DRIVE));
         is("auto f1 drive cycles", true, Theme.cycles(Theme.F1, Theme.PAGE_F1_DRIVE));
-        is("auto f1 graphs cycles", true, Theme.cycles(Theme.F1, Theme.PAGE_F1_DPF));
-        is("auto f1 drive next graphs", Theme.PAGE_F1_DPF, Theme.nextAuto(Theme.F1, Theme.PAGE_F1_DRIVE));
-        is("auto f1 graphs next drive", Theme.PAGE_F1_DRIVE, Theme.nextAuto(Theme.F1, Theme.PAGE_F1_DPF));
+        is("auto f1 trace cycles", true, Theme.cycles(Theme.F1, Theme.PAGE_F1_TRACE));
+        is("auto f1 dyno cycles", true, Theme.cycles(Theme.F1, Theme.PAGE_F1_DYNO));
+        is("auto f1 drive next trace", Theme.PAGE_F1_TRACE, Theme.nextAuto(Theme.F1, Theme.PAGE_F1_DRIVE));
+        is("auto f1 trace next dyno", Theme.PAGE_F1_DYNO, Theme.nextAuto(Theme.F1, Theme.PAGE_F1_TRACE));
+        is("auto f1 dyno next drive", Theme.PAGE_F1_DRIVE, Theme.nextAuto(Theme.F1, Theme.PAGE_F1_DYNO));
         is("auto f1 plain drive not cycles", false, Theme.cycles(Theme.F1, Theme.PAGE_DRIVE));
         is("auto clock drive cycles", true, Theme.cycles(Theme.CLOCK, Theme.PAGE_DRIVE));
         is("auto clock drive next dpf", Theme.PAGE_DPF, Theme.nextAuto(Theme.CLOCK, Theme.PAGE_DRIVE));
@@ -1939,10 +1946,11 @@ public class CoreTest {
             @Override public int next(int page) { return Theme.nextAuto(Theme.F1, page); }
             @Override public boolean cycles(int page) { return Theme.cycles(Theme.F1, page); }
         };
-        // F1은 게이지 ↔ 그래프 2페이지를 돈다(10초 뒤 5초마다)
+        // F1은 게이지 → 추이 → 다이노 3페이지를 돈다(10초 뒤 5초마다)
         is("theme auto f1 waits at drive", Theme.PAGE_F1_DRIVE, s.tick(2000, Theme.PAGE_F1_DRIVE, -1, false, nx, Theme.PAGE_F1_DRIVE));
-        is("theme auto f1 drive to graphs", Theme.PAGE_F1_DPF, s.tick(11000, Theme.PAGE_F1_DRIVE, -1, false, nx, Theme.PAGE_F1_DRIVE));
-        is("theme auto f1 graphs back to drive", Theme.PAGE_F1_DRIVE, s.tick(16500, Theme.PAGE_F1_DPF, -1, false, nx, Theme.PAGE_F1_DRIVE));
+        is("theme auto f1 drive to trace", Theme.PAGE_F1_TRACE, s.tick(11000, Theme.PAGE_F1_DRIVE, -1, false, nx, Theme.PAGE_F1_DRIVE));
+        is("theme auto f1 trace to dyno", Theme.PAGE_F1_DYNO, s.tick(16500, Theme.PAGE_F1_TRACE, -1, false, nx, Theme.PAGE_F1_DRIVE));
+        is("theme auto f1 dyno to drive", Theme.PAGE_F1_DRIVE, s.tick(22000, Theme.PAGE_F1_DYNO, -1, false, nx, Theme.PAGE_F1_DRIVE));
         // 설정 페이지(신호 확인)에 있을 때 자동 순환이 켜져 있으면 게이지 화면으로 돌아간다(next.cycles=false → first)
         is("theme auto f1 from settings to first page", Theme.PAGE_F1_DRIVE, s.tick(30000, Theme.PAGE_SIG, -1, false, nx, Theme.PAGE_F1_DRIVE));
         // 순환 대상이 아닌 페이지(시계 페이지 등)에서 켜지면 테마의 첫 순환 페이지로 간다

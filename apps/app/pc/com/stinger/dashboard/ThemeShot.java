@@ -164,46 +164,61 @@ public final class ThemeShot {
         run(5000);
         draw("t_f1_go");
         // F1은 탭바 없이 한 화면: 게이지+DPF가 같이 보이고, 설정 단추가 있다
-        ok("f1 gauge page no tab bar", ui().has("tab:" + Theme.PAGE_SIG) && ui().has("tab:" + Theme.PAGE_F1_DPF)
+        ok("f1 gauge page no tab bar", ui().has("tab:" + Theme.PAGE_SIG) && ui().has("tab:" + Theme.PAGE_F1_TRACE)
             && !ui().has("tab:" + Theme.PAGE_ECO) && !ui().has("tab:" + Theme.PAGE_F1_DRIVE));
         ok("f1 boost scale default +0.5", ((Ui.F1Scale) getField(ui(), "f1Boost")).max == 5 && !shows("+0.5"));
         // F1 상단 시각 옆에 년도·날짜·요일
         boolean f1d = shows("2026-") || shows("2027-") || shows("2028-");
         ok("f1 top has date", f1d);
         ok("f1 shows dpf and drive together", shows("DPF 잔량") && shows("SPEED") && shows("락업") && shows("차압") && shows("타이어") && shows("배터리"));
-        // ---- F1 2번 페이지(사용자 그림): 1번에서 맨 위 왼쪽 F1을 누르면 넘어간다.
-        //      GEAR 박스만 빼고, 가운데에 그래프 4개를 한 열로 세로로 모으고(min/max 라벨 없음),
-        //      왼쪽 위 RPM 원형·오른쪽 위 SPEED 원형은 그대로. 왼쪽 아래 타일 3개+DPF, 오른쪽 아래 주행정보+타이어.
-        tap("tab:" + Theme.PAGE_F1_DPF);
-        ok("f1 F1 button goes to page 2", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_DPF)));
-        draw("t_f1_p2_go");
-        ok("f1 page2 keeps gear box", shows("락업") && shows("순간분사량") && shows("cc/m") && (shows("ON") || shows("OFF")) && (shows("D5") || shows("D4") || shows("D3") || shows("D2") || shows("D1") || shows("D6") || shows("D7") || shows("D8")));
-        ok("f1 page2 keeps gauges", shows("RPM") && shows("SPEED") && shows("×1000") && !shows("최대"));
-        ok("f1 page2 graphs in one column below gear", col4("BOOST", "공기량", "차압", "배터리") && gearAboveGraphs() && graphGapEven());
-        ok("f1 page2 no min/max labels", !shows("+0.5") && !shows("15 V") && !hasText("−0.8"));
-        ok("f1 page2 left column", shows("미션오일") && shows("냉각수") && shows("흡기온/외기온") && shows("DPF 잔량") && shows("재생 후 주행") && shows("DPF 황"));
-        ok("f1 page2 right column", shows("주행거리") && shows("평균연비") && shows("주행시간") && shows("소모연료량") && shows("타이어") && shows("psi / °C"));
-        ok("f1 page2 has F1 button back", ui().has("tab:" + Theme.PAGE_F1_DRIVE) && !ui().has("tab:" + Theme.PAGE_F1_DPF) && ui().has("tab:" + Theme.PAGE_SIG));
+        // ---- F1 2번 페이지: 맨 위 왼쪽 F1을 누르면 넘어간다. 최근 3분 속도(위)·RPM(아래) 그래프, 시간은 오른쪽(지금)→왼쪽(3분 전).
+        tap("tab:" + Theme.PAGE_F1_TRACE);
+        ok("f1 F1 button goes to page 2 (trace)", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_TRACE)));
+        draw("t_f1_p2_trace");
+        ok("f1 trace has speed and rpm charts", shows("속도") && shows("RPM") && shows("km/h"));
+        ok("f1 trace has time labels", shows("3분 전") && shows("1:30 전") && shows("지금"));
+        ok("f1 trace no tab bar", !ui().has("tab:" + Theme.PAGE_ECO) && ui().has("tab:" + Theme.PAGE_SIG) && ui().has("tab:" + Theme.PAGE_F1_DYNO));
+        // 3분 창(360점)을 직접 채워 최대/평균 글자로 확인하고, 시간이 오른쪽→왼쪽으로 흐르는지(새 점이 오른쪽 끝) 본다
+        float[] trS = (float[]) getField(ui(), "f1TrSpd"), trR = (float[]) getField(ui(), "f1TrRpm");
+        for (int i = 0; i < trS.length; i++) { trS[i] = 10f + i * 0.2f; trR[i] = 1000f + i * 10f; }
+        setField(ui(), "f1TrN", trS.length);
+        setField(ui(), "f1TrHead", 0);
+        draw("t_f1_p2_trace_fill");
+        ok("f1 trace stats max/avg speed", shows("최대 82") && shows("평균 46"));
+        ok("f1 trace stats max/avg rpm", shows("최대 4590") && shows("평균 2795"));
+        ok("f1 trace x flows right to left", Ui.f1TraceX(100f, 700f, 0) == 800f && Ui.f1TraceX(100f, 700f, 1) < Ui.f1TraceX(100f, 700f, 0));
+        ok("f1 trace x oldest at left", Ui.f1TraceX(100f, 700f, Ui.F1_TR_N - 1) == 100f);
+        ok("f1 trace window 360", Ui.F1_TR_N == 360 && trS.length == 360);
+        // 다음 페이지: F1 버튼으로 3번(다이노)으로
+        tap("tab:" + Theme.PAGE_F1_DYNO);
+        ok("f1 F1 button goes to page 3 (dyno)", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_DYNO)));
+        draw("t_f1_p3_dyno");
+        ok("f1 dyno page has axes", shows("마력 (PS)") && shows("토크 (Nm)") && shows("최근 10분") && shows("엔진 부하"));
+        ok("f1 dyno page has rpm ticks", shows("1000") && shows("6000"));
+        ok("f1 dyno no data yet shows dashes", shows("최대 마력 — · 최대 토크 —"));
+        // 10분 창(600점)을 채워 최대 마력/토크와 그때의 rpm을 확인한다:
+        // (2000rpm, 400Nm) = 113.9 PS, (3000rpm, 450Nm) = 192.2 PS → 최대 마력 192 PS @ 3000 rpm, 최대 토크 450 Nm @ 3000 rpm
+        float[] dR = (float[]) getField(ui(), "f1DyRpm"), dT = (float[]) getField(ui(), "f1DyTq"), dP = (float[]) getField(ui(), "f1DyPw");
+        for (int i = 0; i < dR.length; i++) { dR[i] = Float.NaN; dT[i] = Float.NaN; dP[i] = Float.NaN; }
+        dR[0] = 2000f; dT[0] = 400f; dP[0] = Ui.f1Hp(400, 2000);
+        dR[1] = 3000f; dT[1] = 450f; dP[1] = Ui.f1Hp(450, 3000);
+        setField(ui(), "f1DyN", 2);
+        setField(ui(), "f1DyHead", 2);
+        draw("t_f1_p3_dyno_fill");
+        ok("f1 dyno max power", shows("최대 마력 192 PS @ 3000 rpm"));
+        ok("f1 dyno max torque", shows("최대 토크 450 Nm @ 3000 rpm"));
+        ok("f1 hp formula", Math.abs(Ui.f1Hp(450, 3000) - 192.2f) < 0.2f);
+        ok("f1 dyno window 600", Ui.F1_DY_N == 600 && dR.length == 600);
+        // 10분을 넘으면 오래된 점부터 밀려난다(링 버퍼): 먼저 넣은 400Nm 점이 새 점들에 밀려 최대 토크가 450 그대로
+        ok("f1 trace/dyno buffers small", Ui.F1_TR_N * 2 * 4 + Ui.F1_DY_N * 3 * 4 < 12000);
+        // F1 버튼으로 다시 1번(게이지)로(3→1)
         tap("tab:" + Theme.PAGE_F1_DRIVE);
-        ok("f1 page2 F1 button back to gauge", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_DRIVE)));
-        // 2번 페이지 그래프도 1번과 같은 표본으로 갱신된다(값 표시가 있으면 그래프가 그려진 것).
-        state("on 62 1850 130 48210 0 48");
-        run(2000);
-        byte[] dpf = new byte[40];
-        dpf[31] = (byte) 27; // 22E0F1 d[31] 차압 ×4.31373 −100 ≈ 16.5 hPa
-        putFrame(com.stinger.dashboard.core.Obd.DPF, dpf);
-        byte[] maf = new byte[4];
-        maf[0] = (byte) ((24 * 100) >> 8 & 0xFF);
-        maf[1] = (byte) ((24 * 100) & 0xFF);
-        putFrame(com.stinger.dashboard.core.Obd.MAF, maf);
-        tap("tab:" + Theme.PAGE_F1_DPF);
-        draw("t_f1_p2_go2");
-        ok("f1 page2 shows values", shows("BOOST") && shows("공기량") && shows("차압") && shows("배터리") && shows("hPa") && shows("g/s"));
-        dropFrame(com.stinger.dashboard.core.Obd.DPF);
-        dropFrame(com.stinger.dashboard.core.Obd.MAF);
-        tap("tab:" + Theme.PAGE_F1_DRIVE);
-        state("on 62 1850 130 48210 0 48");
-        run(1200);
+        ok("f1 F1 button wraps to gauge", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_DRIVE)));
+        // 시험용 버퍼 되돌리기
+        for (int i = 0; i < trS.length; i++) { trS[i] = Float.NaN; trR[i] = Float.NaN; }
+        setField(ui(), "f1TrN", 0); setField(ui(), "f1TrHead", 0);
+        for (int i = 0; i < dR.length; i++) { dR[i] = Float.NaN; dT[i] = Float.NaN; dP[i] = Float.NaN; }
+        setField(ui(), "f1DyN", 0); setField(ui(), "f1DyHead", 0);
         // 설정 단추 → 설정 페이지(테마·UI 강화·자동 화면·기록) → 게이지로 돌아오기
         tap("tab:" + Theme.PAGE_SIG);
         draw("t_f1_settings");
@@ -462,9 +477,9 @@ public final class ThemeShot {
         ok("after cycle tab is f1 gauge", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_DRIVE)));
         draw(null);
         ok("f1 setup button", ui().has("tab:" + Theme.PAGE_SIG));
-        ui().act("tab:1"); // F1에 없는 페이지 번호 → 탭 순서(1) = 설정(신호 확인)
+        ui().act("tab:1"); // F1에 없는 페이지 번호 → 탭 순서(1) = 2번(추이)
         draw(null);
-        ok("tab by index landed on f1 graphs", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_DPF)));
+        ok("tab by index landed on f1 trace", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_TRACE)));
         ui().act("theme:clock");
         draw(null);
         ok("theme:clock", Theme.CLOCK.equals(core().model.s.theme));
@@ -493,7 +508,7 @@ public final class ThemeShot {
         core().model.s.autoShow = false;
         ui().draw(gx(), null);
 
-        // F1 자동: 게이지 ↔ 그래프 2페이지를 돈다(10초 뒤 5초마다)
+        // F1 자동: 게이지 → 추이 → 다이노 3페이지를 돈다(10초 뒤 5초마다)
         core().model.s.theme = Theme.F1;
         core().model.s.autoShow = true;
         setField(ui(), "tab", Theme.PAGE_F1_DRIVE);
@@ -503,11 +518,15 @@ public final class ThemeShot {
         clockAdvance(5000);
         ui().draw(gx(), null);
         tabNow = String.valueOf(get(ui(), Ui.class, "tab"));
-        ok("auto f1 drive to graphs", String.valueOf(Theme.PAGE_F1_DPF).equals(tabNow));
+        ok("auto f1 drive to trace", String.valueOf(Theme.PAGE_F1_TRACE).equals(tabNow));
         clockAdvance(5000);
         ui().draw(gx(), null);
         tabNow = String.valueOf(get(ui(), Ui.class, "tab"));
-        ok("auto f1 graphs back to drive", String.valueOf(Theme.PAGE_F1_DRIVE).equals(tabNow));
+        ok("auto f1 trace to dyno", String.valueOf(Theme.PAGE_F1_DYNO).equals(tabNow));
+        clockAdvance(5000);
+        ui().draw(gx(), null);
+        tabNow = String.valueOf(get(ui(), Ui.class, "tab"));
+        ok("auto f1 dyno back to drive", String.valueOf(Theme.PAGE_F1_DRIVE).equals(tabNow));
         // 설정 화면에 있어도 자동이면 게이지로 돌아온다
         setField(ui(), "tab", Theme.PAGE_SIG);
         clockAdvance(20000);
@@ -524,8 +543,10 @@ public final class ThemeShot {
         core().model.s.theme = Theme.F1;
         ui().act("tab:" + Theme.PAGE_F1_DRIVE);
         draw("t_f1_none");
-        tap("tab:" + Theme.PAGE_F1_DPF);
+        tap("tab:" + Theme.PAGE_F1_TRACE);
         draw("t_f1_p2_none");
+        tap("tab:" + Theme.PAGE_F1_DYNO);
+        draw("t_f1_p3_none");
         core().model.s.theme = Theme.CLOCK;
         ui().act("tab:" + Theme.PAGE_CLOCK);
         draw("t_clock_none");

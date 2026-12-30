@@ -693,28 +693,32 @@ Veloster N 대시보드(`reikop/veloster-n-dashboard`)의 `05-performance`·`01-
 - **시험**: CoreTest **1241 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**(21개 파일), ThemeShot **154 checks, 0 failed, 0 layout problems**.
 - **버전**: versionCode 36 / versionName 3.4.11. APK SHA-256 `3698960BC00055639C3B39536BDFC5F310F2C9A6528073578C2F981473984DCD`(MD5 `ED2459E52113CE78AC7EC62639B68578`). 로컬 `dashboard.apk`, `E:\dashboard.apk`에 넣었다(이전 E: v3.4.10 파일은 임시 `dashboard-v3.4.10-E-backup.apk`로 백업). 부팅 훅·로그 스크립트 변경 없음.
 
-## 0zi. v3.4.11 F1 테마 2페이지 — 그래프 4개 한 열 (versionCode 36, 2026-12-30)
+## 0zi. v3.4.11 F1 테마 개편 — 게이지/추이(3분)/다이노(10분) (versionCode 36, 2026-12-30)
 
-사용자 요청: F1 테마를 2페이지로 나눈다 — 1번 페이지는 지금 F1 화면 그대로. **맨 위 왼쪽 `F1`을 누르면 다음 페이지로** 넘어간다.
-2번 페이지는 1번 배치 그대로 두고 가운데만 바꾼다: **GEAR 박스(기어·락업·순간분사량)는 그대로** 위에 두고, 그 아래에 **그래프 4개(`BOOST`·`공기량`·`차압`·`배터리`)를 한 열(세로)** 로 모은다.
-그래프의 **min/max 라벨을 빼고** 그 자리까지 그래프를 키운다. (그림 시안에서 2번 페이지의 GEAR 박스는 1번과 같은 자리·같은 모양으로 남아 있다.)
+사용자 요청으로 F1 테마를 **3페이지 + 설정**으로 다시 짰다. 1번(게이지)은 그대로 두고, 기존 2번(그래프 4개 한 열) 페이지는 삭제했다.
+맨 위 왼쪽 `F1` 버튼을 누르면 다음 페이지로 돈다(1→2→3→1).
 
-- **2번 페이지 구성**:
-  - 왼쪽 위: **RPM 원형 게이지**(가변 눈금). 숫자 옆 `rpm` 단위와 `최대 3` 글자를 빼고 숫자를 게이지 가운데로, 아래에 `×1000` 만 둔다. 오른쪽 위: **SPEED 원형 게이지**(가변 눈금). 숫자 옆 `km/h`(중복)를 빼고 숫자를 가운데로, 아래 줄에 `km/h` 만 둔다(`최대 100` 삭제). 두 게이지는 카드에 **꽉 차게** 키웠다(원호 반지름 86→98, 중심 y 154→162, 제목 16→18px, 값 40/44→48px, 단위·원호 끝 눈금 12→13px, `f1Gauge` 공용). 1번·2번 페이지 공통.
-  - 가운데 위: **GEAR 박스** — 1번 페이지는 그대로(116), 2번 페이지는 **높이를 줄여 90**(기어 70px). 오른쪽은 두 줄: 윗줄 **`락업 ON`**, 아랫줄 **`순간분사량 100 cc/m`** (라벨+값 한 줄, 가운데 정렬, `f1GearLine`). `f1GearBox(compact)`.
-  - 가운데 아래 한 열 (`276, w=248`): `BOOST`(150) → `공기량`(219) → `차압`(288) → `배터리`(357), **네 그래프 높이 모두 62** 로 똑같이, 간격 7, 세로로 차례로. 마지막 배터리 카드가 **419(화면 맨 아래, 왼쪽 DPF·오른쪽 타이어 카드와 같은 선)** 에서 끝나 **하단 빈칸이 없다**. 네 그래프 모두 **min/max 라벨 없음**(`ticks=false`)이고, 라벨을 뺀 자리까지 그래프를 키운다(위 21 + 그래프 + 아래 3).
-  - 왼쪽 아래: 1번 페이지 타일 순서 그대로 **미션오일 · 냉각수 · 흡기온/외기온** 작은 타일 3개(252, 높이 64 — 라벨·값 모두 타일 **가운데 정렬**) + 맨 아래 **DPF 2×2**(322, 높이 97 — `DPF 잔량`/`온도`/`재생 후 주행`/`DPF 황`).
-  - 오른쪽 아래: **주행정보 2×2**(252, 높이 64 — `주행거리`/`평균연비`/`주행시간`/`소모연료량`) + 맨 아래 **타이어 공기압·온도 2×2**(322, 높이 97). 타이어 값(공기압+온도)은 1번·2번 페이지 모두 **칸 가운데 정렬**(좌우·상하, `f1TireCell`, 열 중심 595·721 / 줄 371·403).
-- **테마 페이지 (`core/Theme.java`)**: `PAGES[F1] = {PAGE_F1_DRIVE(게이지), PAGE_F1_DPF(그래프), PAGE_SIG(설정)}`, 탭 이름 `{"게이지", "그래프", "설정"}`.
-  - 자동 화면(`AutoShow`): F1은 게이지 ↔ 그래프 2페이지를 돈다(`nextAuto`: DRIVE→DPF→DRIVE, `cycles`: 둘 다 true, `autoFirst`는 게이지).
-- **맨 위 왼쪽 `F1` 버튼 (`Ui.f1Top`)**: 누를 수 있는 버튼(`hit 24,6,64×36`). 1번에서 누르면 **2번(그래프)**, 2번에서 누르면 **1번(게이지)**.
-- **그래프 눈금(1번·2번 페이지 모두 라벨 없음)**: `f1Graph`/`f1BoostGraph`/`f1MafGraph`/`f1DpGraphBox`/`f1BatGraphBox`의 기본이 `ticks=false` — 1번 페이지 그래프(부스트·공기량·차압·배터리)도 min/max 라벨(`+0.5`, `−0.8`, `40`, `60`, `10`, `15 V` 등)을 빼고 그 자리까지 그래프를 키운다. 그래프 눈금 자체(가변 max)는 그대로다.
-- **표본·눈금 갱신 공용화**: `f1Drive`와 `f1Graphs`가 모두 `f1Samples(now)`(부스트·차압·배터리·공기량 표본, 부스트·차압 눈금)와 `f1Rpm`/`f1Spd` 눈금을 갱신한다(페이지를 오가도 그래프가 이어진다).
-- **드라이브 모드 칩**: `드라이브 SMART` → **`SMART`** — 접두어 `드라이브` 를 모든 모드(COMFORT·ECO·SPORT·CUSTOM·SMART)에서 삭제하고 모드 이름만 표시한다(`Ui.f1DriveLabel`). 값이 없으면 `—`. 1번·2번 페이지 공통.
-- **설정 버튼**: F1 1번·2번 페이지 모두 오른쪽 위 `설정` (`tab:PAGE_SIG`) 버튼이 그대로 있다(2번 페이지에서도 오른쪽 위에 보인다). 설정 페이지의 `← 게이지` 는 1번 페이지로 돌아간다.
-- **시험**: CoreTest **1249 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**, ThemeShot **173 checks, 0 failed, 0 layout problems**.
-  - ThemeShot 새 시험: `f1 F1 button goes to page 2`, `f1 page2 keeps gear box`, `f1 page2 keeps gauges`, `f1 page2 graphs in one column below gear`(`col4`+`gearAboveGraphs`+`graphGapEven`), `f1 page2 no min/max labels`, `f1 page2 left column`, `f1 page2 right column`, `f1 page2 has F1 button back`, `f1 page2 F1 button back to gauge`, `f1 page2 shows values`, `t_f1_p2_go`·`t_f1_p2_go2`·`t_f1_p2_none` 렌더, 자동 F1 `drive to graphs`/`graphs back to drive`.
-- **버전**: versionName 3.4.11 / versionCode 36 유지(같은 배포본 v3.4.11을 다시 빌드해 릴리스 에셋을 교체). APK **181,201 bytes**, SHA-256 `2754B9D0D5A5E905542EEB48F0AF300FED377B0CE39135F096B32993BB48BCD4` (MD5 `D4C7E20CE068E182BD4920DFF1A52AB8`). 로컬 `dashboard.apk`, `E:\dashboard.apk`(이전 파일은 임시 `dashboard-f1p2-E-backup.apk`로 백업)와 GitHub release `v3.4.11` 에셋에 넣었다.
+- **1번(게이지, `PAGE_F1_DRIVE=5`)**: 그대로. 게이지·GEAR·타이어만 정리했다.
+  - RPM·SPEED 원형 게이지: 숫자 옆 단위(`rpm`·`km/h`)와 `최대 N` 글자를 빼고 숫자를 가운데로, 아래에 `×1000`(RPM)·`km/h`(SPEED)만 둔다. 원호 r=98·중심 y=162·값 48px로 카드에 꽉 차게(`f1Gauge`).
+  - GEAR 박스 오른쪽: `락업 ON` 한 줄, `순간분사량 100 cc/m` 한 줄(`f1GearLine`).
+  - 드라이브 모드 칩: `드라이브` 접두어 삭제(`SMART`).
+  - 타이어 2×2: 각 칸 가운데 정렬(`f1TireCell`). 그래프 4개(BOOST·공기량·차압·배터리)는 min/max 라벨 없음(`ticks=false` 기본).
+- **2번(추이, `PAGE_F1_TRACE=6`)**: 최근 **3분** 추이. 카드 한 장의 **가운데 가로축을 중심으로 위(속도)·아래(RPM) 막대**가 그려진다.
+  - 위(시안) = 속도(최대 눈금 20 단위 올림, 최소 40·상한 240), 아래(노랑, 4200 이상 빨강) = RPM(500 단위 올림, 최소 1500·상한 6000). 가운데 축에서 위·아래로 막대가 뻗는다.
+  - 오른쪽 끝이 `지금`, 왼쪽이 `3분 전` — 새 표본이 들어오면 왼쪽으로 흐른다(`f1TraceX`). 0.5초마다 한 점, 3분 = **360점**(`f1TrSpd[360]`·`f1TrRpm[360]`, 약 2.9KB).
+  - 윗줄 왼쪽 `속도`(시안)·현재 값·`최대 N · 평균 M`, 오른쪽 `RPM`(노랑)·현재 값·`최대 N · 평균 M`. 왼쪽 눈금(위 최대·가운데 0·아래 최대), 격자(가로 4칸·세로 6칸), 가운데 축, 아래 `3분 전`·`1:30 전`·`지금`.
+- **3번(다이노, `PAGE_F1_DYNO=8`)**: 다이노 그래프. x = 회전수(0~6000 rpm, 1000 단위 눈금), 왼쪽 y = **마력(PS)**, 오른쪽 y = **토크(Nm)**.
+  - 1초마다 한 점, **10분 = 600점**(`f1DyRpm[600]`·`f1DyTq[600]`·`f1DyPw[600]`, 약 7.2KB 링 버퍼). 10분이 지나면 오래된 점부터 밀려난다.
+  - 왼쪽 위에 **`최대 마력 N PS @ R rpm`**(시안)·**`최대 토크 N Nm @ R rpm`**(노랑) — 최근 10분 창의 최대값.
+  - 데이터는 `ctq`(크랭크 토크 Nm)와 `rpm`. 마력 = 토크 × 회전수 ÷ 7023 (PS, 1 PS = 75 kgf·m/s; `Ui.f1Hp`).
+  - 아래 3타일: 현재 `엔진 부하`(%) · `토크`(Nm) · `마력`(PS).
+  - 표본은 1번 페이지에 있어도 계속 쌓인다(`f1Samples`에서 `f1TraceSample`·`f1DynoSample` 호출).
+- **테마 페이지 (`core/Theme.java`)**: `PAGES[F1] = {PAGE_F1_DRIVE(5), PAGE_F1_TRACE(6), PAGE_F1_DYNO(8), PAGE_SIG(4)}`, 탭 이름 `{"게이지", "추이", "다이노", "설정"}`. 기존 `PAGE_F1_DPF(6)`는 `PAGE_F1_TRACE(6)`로 이름을 바꿔 쓴다.
+  - 자동 화면: F1은 게이지 → 추이 → 다이노 → 게이지(`cycles` 셋 다 true, `nextAuto`).
+- **맨 위 왼쪽 `F1` 버튼 (`Ui.f1Top`→`f1NextPage`)**: 1→2(추이)→3(다이노)→1. 오른쪽 위 `설정` 버튼은 세 페이지 모두 그대로.
+- **시험**: CoreTest **1257 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**, ThemeShot **186 checks, 0 failed, 0 layout problems**.
+  - ThemeShot 새 시험: `f1 trace has speed and rpm charts`, `f1 trace has time labels`, `f1 trace stats max/avg speed/rpm`(360점 직접 채움), `f1 trace x flows right to left`·`oldest at left`(`f1TraceX`), `f1 dyno page has axes`, `f1 dyno max power`(192 PS @ 3000 rpm), `f1 dyno max torque`(450 Nm @ 3000 rpm), `f1 hp formula`, `f1 trace/dyno buffers small`, `f1 F1 button goes to page 2/3`, `f1 F1 button wraps to gauge`, 자동 F1 `drive to trace`/`trace to dyno`/`dyno back to drive`, `t_f1_p2_trace`·`t_f1_p2_trace_fill`·`t_f1_p3_dyno`·`t_f1_p3_dyno_fill`·`t_f1_p2_none`·`t_f1_p3_none` 렌더.
+- **버전**: versionName 3.4.11 / versionCode 36 유지(같은 배포본 v3.4.11을 다시 빌드해 릴리스 에셋을 교체). APK **183,282 bytes**, SHA-256 `3E21DB37CD951C301257B74ADED61FA4B42D21384E1662AC67F42AB8EF692536` (MD5 `9CB2DB6B5ABA6FD61C586F27B85048EB`). 로컬 `dashboard.apk`, `E:\dashboard.apk`(이전 파일은 임시 `dashboard-f1p2-E-backup.apk`로 백업)와 GitHub release `v3.4.11` 에셋에 넣었다.
 
 ## 1. 무엇을 바꿨나 (요약)
 

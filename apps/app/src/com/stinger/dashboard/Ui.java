@@ -477,7 +477,8 @@ final class Ui {
         if (isF1()) {
             switch (tab) {
                 case Theme.PAGE_F1_DRIVE: f1Drive(); break;
-                case Theme.PAGE_F1_DPF: f1Graphs(); break;
+                case Theme.PAGE_F1_TRACE: f1Trace(); break;
+                case Theme.PAGE_F1_DYNO: f1Dyno(); break;
                 case Theme.PAGE_SIG: if (pad != null) padView(); else if (ed != null) edit(); else if (obdView) obdPage(); else signals(); break;
                 default: tab = Theme.PAGE_F1_DRIVE; f1Drive(); break;
             }
@@ -498,7 +499,7 @@ final class Ui {
     private void tabs() {
         if (isF1()) {
             // F1: 하단 탭바 없이 화면 전체를 쓴다. 게이지 화면 구석의 설정 버튼으로 신호 확인 화면을 연다.
-            if (tab == Theme.PAGE_F1_DRIVE || tab == Theme.PAGE_F1_DPF) {
+            if (tab == Theme.PAGE_F1_DRIVE || tab == Theme.PAGE_F1_TRACE || tab == Theme.PAGE_F1_DYNO) {
                 f1TabKeys();
             } else {
                 f1SigTabs();
@@ -513,7 +514,7 @@ final class Ui {
         int ink = Gx.INK, dim = Gx.DIM, card = Gx.CARD, acc = Gx.ACCENT, warn = Gx.WARN;
         for (int i = 0; i < names.length; i++) {
             boolean on = pg[i] == tab;
-            boolean alert = (pg[i] == Theme.PAGE_DPF || pg[i] == Theme.PAGE_F1_DPF) && rg;
+            boolean alert = pg[i] == Theme.PAGE_DPF && rg;
             String s = alert ? "▲ DPF 재생 중" : names[i];
             if (("tab:" + pg[i]).equals(press)) g.rect(x, 374, w, 51, 0, card);
             if (on) g.rect(x, 373, w, 3, 0, acc);
@@ -808,6 +809,45 @@ final class Ui {
         if (f1BatN < f1BvHist.length) f1BatN++;
     }
 
+    // ---- F1 2번 페이지(추이): 0.5초마다 한 점, 3분 = 360점. 시간은 오른쪽(지금)에서 왼쪽(3분 전)으로 흐른다.
+    static final int F1_TR_N = 360;
+    private final float[] f1TrSpd = new float[F1_TR_N], f1TrRpm = new float[F1_TR_N];
+    private int f1TrHead, f1TrN;
+    private long f1TrAt;
+
+    private void f1TraceSample(long now) {
+        if (f1TrAt == 0) f1TrAt = now - 500;
+        if (now - f1TrAt < 500) return;
+        f1TrAt = now;
+        double sp = m.shown("spd"), rp = m.shown("rpm");
+        f1TrSpd[f1TrHead] = Double.isNaN(sp) ? Float.NaN : (float) sp;
+        f1TrRpm[f1TrHead] = Double.isNaN(rp) ? Float.NaN : (float) rp;
+        f1TrHead = (f1TrHead + 1) % F1_TR_N;
+        if (f1TrN < F1_TR_N) f1TrN++;
+    }
+
+    // ---- F1 3번 페이지(다이노): 1초마다 한 점, 10분 = 600점. 최대 마력·토크는 이 10분 창 안의 최대값.
+    static final int F1_DY_N = 600;
+    private final float[] f1DyRpm = new float[F1_DY_N], f1DyTq = new float[F1_DY_N], f1DyPw = new float[F1_DY_N];
+    private int f1DyHead, f1DyN;
+    private long f1DyAt;
+
+    /** 마력(PS) = 토크(Nm) × 회전수 ÷ 7023 (1 PS = 75 kgf·m/s = 735.5 W). */
+    static float f1Hp(double tq, double rpm) { return (float) (tq * rpm / 7023.0); }
+
+    private void f1DynoSample(long now) {
+        if (f1DyAt == 0) f1DyAt = now - 1000;
+        if (now - f1DyAt < 1000) return;
+        f1DyAt = now;
+        double rp = m.shown("rpm"), tq = m.shown("ctq");
+        boolean ok = !Double.isNaN(rp) && !Double.isNaN(tq) && rp >= 500 && tq > 0;
+        f1DyRpm[f1DyHead] = ok ? (float) rp : Float.NaN;
+        f1DyTq[f1DyHead] = ok ? (float) tq : Float.NaN;
+        f1DyPw[f1DyHead] = ok ? f1Hp(tq, rp) : Float.NaN;
+        f1DyHead = (f1DyHead + 1) % F1_DY_N;
+        if (f1DyN < F1_DY_N) f1DyN++;
+    }
+
     /**
      * F1 테마 한 화면(Veloster N 05-performance 참고): RPM·SPEED 원형 게이지, 가운데 GEAR·락업·분사량(cc/분),
      * 아래 스탯 타일(미션오일·냉각수·공기량·엔진 부하), 맨 아래 DPF 정보(잔량·재생·온도·차압·흡기·재생 후 주행)와 부스트 그래프.
@@ -823,6 +863,8 @@ final class Ui {
         f1Dp.update(Double.isNaN(dpv) ? Double.NaN : dpv, now);
         f1BatSample(m.shown("bv"), m.shown("ba"), now);
         f1MafSample(m.shown("maf"), now);
+        f1TraceSample(now);
+        f1DynoSample(now);
     }
 
     private void f1Drive() {
@@ -841,7 +883,7 @@ final class Ui {
         g.frame(16, 54, 252, 192, 12, F1_EDGE);
         f1Gauge(142, "RPM", m.text("rpm"), "×1000", "0", Fmt.num(f1Rpm.max / 1000.0), rpm / rpmMaxF);
         // 가운데: GEAR 박스(위로) + 그 아래 BOOST 그래프
-        f1GearBox(false);
+        f1GearBox();
         f1BoostGraph(276, 176, 248, 70, bv);
         // 오른쪽 속도 게이지
         g.rect(532, 54, 252, 192, 12, F1_PANEL);
@@ -863,28 +905,16 @@ final class Ui {
         f1Bottom();
     }
 
-    /**
-     * GEAR 박스: 왼쪽에 기어 값 크게, 오른쪽은 두 줄 — 윗줄 `락업 ON`, 아랫줄 `순간분사량 100 cc/m` (라벨·값 한 줄).
-     * 1번·2번 페이지 공용. compact=false(1번 페이지) 276,54,248×116 그대로, compact=true(2번 페이지)는
-     * 높이만 90으로 줄여 그래프 4개가 들어갈 자리를 만든다.
-     */
-    private void f1GearBox(boolean compact) {
-        float top = 54, h = compact ? 90 : 116;
-        float base = compact ? top + h - 12 : 144;         // 기어 글자 밑줄 자리
-        float gearSize = compact ? 70 : 84;
-        g.rect(276, top, 248, h, 12, F1_PANEL);
-        g.frame(276, top, 248, h, 12, F1_EDGE);
+    /** GEAR 박스(276,54,248×116): 왼쪽에 기어 값 크게, 오른쪽은 두 줄 — 윗줄 `락업 ON`, 아랫줄 `순간분사량 100 cc/m` (라벨·값 한 줄). */
+    private void f1GearBox() {
+        g.rect(276, 54, 248, 116, 12, F1_PANEL);
+        g.frame(276, 54, 248, 116, 12, F1_EDGE);
         boolean hasGear = m.gear() != null;
-        g.text(hasGear ? m.gear() : Gx.NONE, 338, base, hasGear ? gearSize : (compact ? 42 : 46), hasGear ? F1_RED : F1_DIM, true, Gx.CENTER, 120);
+        g.text(hasGear ? m.gear() : Gx.NONE, 338, 144, hasGear ? 84 : 46, hasGear ? F1_RED : F1_DIM, true, Gx.CENTER, 120);
         // 오른쪽 두 줄: 락업 ON / 순간분사량 100 cc/m (라벨 + 값 한 줄, 가운데 정렬)
         boolean lockOn = m.shown("lock") > .5;
-        if (compact) {
-            f1GearLine(462, 85, "락업", 12, vtxt("lock"), 22, null, 0, lockOn ? F1_GREEN : F1_DIM, 116);
-            f1GearLine(462, 128, "순간분사량", 10, f1CcNum(), 15, "cc/m", 9, F1_INK, 116);
-        } else {
-            f1GearLine(462, 98, "락업", 13, vtxt("lock"), 26, null, 0, lockOn ? F1_GREEN : F1_DIM, 116);
-            f1GearLine(462, 148, "순간분사량", 11, f1CcNum(), 17, "cc/m", 10, F1_INK, 116);
-        }
+        f1GearLine(462, 98, "락업", 13, vtxt("lock"), 26, null, 0, lockOn ? F1_GREEN : F1_DIM, 116);
+        f1GearLine(462, 148, "순간분사량", 11, f1CcNum(), 17, "cc/m", 10, F1_INK, 116);
     }
 
     /**
@@ -939,83 +969,140 @@ final class Ui {
     }
 
     /**
-     * F1 2번 페이지(사용자 그림): 1번 페이지 배치 그대로 두고 가운데만 바꾼다.
-     * - 왼쪽 위: RPM 원형 게이지(가변 눈금) 그대로, 오른쪽 위: SPEED 원형 게이지 그대로.
-     * - 가운데: GEAR 박스(기어·락업·순간분사량)는 높이를 줄여(116→90) 위에 두고, 그 아래로
-     *   BOOST → 공기량 → 차압 → 배터리 그래프 4개를 한 열로 세로로 쌓는다. 네 그래프 높이는 모두 같다(50).
-     *   min/max 라벨은 빼고 그 자리까지 그래프를 채운다.
-     * - 왼쪽 아래: 미션오일 · 냉각수 · 흡기온/외기온(작은 타일 3개) + 그 아래 DPF 잔량/온도/재생 후 주행/DPF 황 카드.
-     * - 오른쪽 아래: 주행정보(주행거리/평균연비/주행시간/소모연료량) + 타이어 공기압·온도 2×2.
-     * 맨 위 왼쪽 F1 버튼(1번 ↔ 2번)과 오른쪽 위 설정 버튼은 f1Top 이 그린다.
+     * F1 2번 페이지: 최근 3분 추이. 카드 한 장의 가운데 가로축을 중심으로 위(속도)·아래(RPM) 막대가 그려진다.
+     * 오른쪽 끝이 지금, 왼쪽이 3분 전 — 새 표본이 들어오면 왼쪽으로 흐른다. 0.5초마다 한 점(360점=3분).
      */
-    private void f1Graphs() {
+    private void f1Trace() {
         f1Top("F1", f1ClockText());
         long now = SystemClock.elapsedRealtime();
-        double rv = m.shown("rpm"), sv = m.shown("spd"), bv = m.shown("boost");
-        long sdt = f1ScaleAt <= 0 ? 250 : Math.max(30, Math.min(1000, now - f1ScaleAt));
-        f1ScaleAt = now;
-        float rpmMaxF = f1Rpm.shown(rv, now, sdt);
-        float spdMaxF = f1Spd.shown(sv, now, sdt);
-        float rpm = Double.isNaN(rv) ? 0 : (float) rv, spd = Double.isNaN(sv) ? 0 : (float) sv;
         f1Samples(now);
-        // 왼쪽 타코미터(1번 페이지 그대로)
-        g.rect(16, 54, 252, 192, 12, F1_PANEL);
-        g.frame(16, 54, 252, 192, 12, F1_EDGE);
-        f1Gauge(142, "RPM", m.text("rpm"), "×1000", "0", Fmt.num(f1Rpm.max / 1000.0), rpm / rpmMaxF);
-        // 가운데 위: GEAR 박스(1번 페이지 모양을 2번 페이지에서는 높이만 줄여 90)
-        f1GearBox(true);
-        // 가운데 한 열: GEAR 박스 아래로 BOOST → 공기량 → 차압 → 배터리, 네 그래프 높이를 똑같이(50) 한다
-        float gx = 276, gw = 248, gh = 62f;
-        f1BoostGraph(gx, 150, gw, gh, bv, false);
-        f1MafGraph(gx, 219, gw, gh, false);
-        f1DpGraphBox(gx, 288, gw, gh, false);
-        f1BatGraphBox(gx, 357, gw, gh, false);
-        // 오른쪽 속도 게이지(1번 페이지 그대로)
-        g.rect(532, 54, 252, 192, 12, F1_PANEL);
-        g.frame(532, 54, 252, 192, 12, F1_EDGE);
-        f1Gauge(658, "SPEED", m.text("spd"), "km/h", "0", "" + f1Spd.max, spd / spdMaxF);
-        // 왼쪽 아래: 미션오일 · 냉각수 · 흡기온/외기온 (작은 타일 3개, 1번 페이지 타일 순서 그대로)
-        float tw = (252 - 12) / 3f;
-        f1SmallTile(16, 252, tw, 64, "미션오일", m.text("atf"), "°C", F1_CYAN);
-        f1SmallTile(16 + tw + 6, 252, tw, 64, "냉각수", m.text("cool"), "°C", coolCol());
-        f1SmallTile(16 + 2 * (tw + 6), 252, tw, 64, "흡기온/외기온", f1IoText(), "°C", F1_CYAN);
-        // 맨 아래 왼쪽: DPF 잔량 / 온도 / 재생 후 주행 / DPF 황 (1번 페이지 DPF 2×2 그대로)
-        g.rect(16, 322, 252, 97, 12, F1_PANEL);
-        g.frame(16, 322, 252, 97, 12, F1_EDGE);
-        g.text("DPF 잔량", 78, 338, 11, F1_DIM, false, Gx.CENTER, 108);
-        g.val(m.text("soot"), "g", 78, 360, 18, 11, sootCol(), Gx.CENTER, 108);
-        g.text("온도", 204, 338, 11, F1_DIM, false, Gx.CENTER, 108);
-        g.val(m.text("dt"), "°C", 204, 360, 18, 11, F1_INK, Gx.CENTER, 108);
-        g.text("재생 후 주행", 78, 384, 11, F1_DIM, false, Gx.CENTER, 108);
-        g.val(m.text("km"), "km", 78, 406, 18, 11, F1_GREEN, Gx.CENTER, 108);
-        g.text("DPF 황", 204, 384, 11, F1_DIM, false, Gx.CENTER, 108);
-        g.val(m.text("sulfur"), "mg", 204, 406, 18, 11, F1_DIM, Gx.CENTER, 108);
-        // 오른쪽 아래: 주행거리/평균연비/주행시간/소모연료량 2×2 (1번 페이지 주행정보 타일 배치) + 타이어 공기압·온도 2×2
-        g.rect(532, 252, 252, 64, 10, F1_PANEL);
-        g.frame(532, 252, 252, 64, 10, F1_EDGE);
-        float rl = 548, rlm = 658, rr = 666, rrm = 776;
-        f1TripRow(rl, 276, rlm - rl, "주행거리", m.text("dist"), "km");
-        f1TripRow(rr, 276, rrm - rr, "평균연비", m.text("eco"), "km/L");
-        f1TripRow(rl, 304, rlm - rl, "주행시간", m.text("time"), null);
-        f1TripRow(rr, 304, rrm - rr, "소모연료량", m.text("used"), "L");
-        g.rect(532, 322, 252, 97, 12, F1_PANEL);
-        g.frame(532, 322, 252, 97, 12, F1_EDGE);
-        g.text("타이어", 544, 340, 12, F1_DIM, true, Gx.LEFT, 50);
-        g.text("psi / °C", 770, 340, 10, F1_DIM, false, Gx.RIGHT, 48);
-        // 2×2 칸 가운데 정렬(열 중심 595·721, 줄 371·403)
-        f1TireCell(595, 371, 0);
-        f1TireCell(721, 371, 1);
-        f1TireCell(595, 403, 2);
-        f1TireCell(721, 403, 3);
+        float x = 16, y = 54, w = 768, h = 362;
+        g.rect(x, y, w, h, 12, F1_PANEL);
+        g.frame(x, y, w, h, 12, F1_EDGE);
+        int n = f1TrN;
+        float mxS = Float.NaN, mxR = Float.NaN, sumS = 0, sumR = 0;
+        int cntS = 0, cntR = 0;
+        for (int k = 0; k < n; k++) {
+            int idx = (f1TrHead - 1 - k + F1_TR_N * 2) % F1_TR_N;
+            float sv = f1TrSpd[idx], rv = f1TrRpm[idx];
+            if (!Float.isNaN(sv)) { if (Float.isNaN(mxS) || sv > mxS) mxS = sv; sumS += sv; cntS++; }
+            if (!Float.isNaN(rv)) { if (Float.isNaN(mxR) || rv > mxR) mxR = rv; sumR += rv; cntR++; }
+        }
+        // 윗줄: 왼쪽 속도(시안)·현재 값·최대/평균 / 오른쪽 RPM(노랑)·현재 값·최대/평균
+        float lx = x + 16;
+        float tw = g.text("속도", lx, y + 26, 15, F1_CYAN, true, Gx.LEFT, 40);
+        float vwS = g.val(m.text("spd"), "km/h", lx + tw + 10, y + 27, 22, 11, F1_CYAN, Gx.LEFT, 120);
+        if (cntS > 0) g.text("최대 " + Fmt.dec(mxS, 0) + " · 평균 " + Fmt.dec(sumS / cntS, 0), lx + tw + 10 + vwS + 14, y + 26, 12, F1_DIM, false, Gx.LEFT, 260);
+        float rx = x + w - 16;
+        float rw0 = g.width("RPM", 15, true);
+        float vwR = g.val(m.text("rpm"), "rpm", rx, y + 27, 22, 11, F1_AMBER, Gx.RIGHT, 120);
+        g.text("RPM", rx - vwR - 10, y + 26, 15, F1_AMBER, true, Gx.RIGHT, 40);
+        if (cntR > 0) g.text("최대 " + Fmt.dec(mxR, 0) + " · 평균 " + Fmt.dec(sumR / cntR, 0), rx - vwR - 10 - rw0 - 14, y + 26, 12, F1_DIM, false, Gx.RIGHT, 260);
+        // 그래프 영역: 왼쪽 눈금 50, 오른쪽 14, 위 머리줄 40, 아래 시간 라벨 22
+        float px0 = x + 50, pw = w - 64, py0 = y + 40, ph = h - 62;
+        float cy = py0 + ph / 2f;
+        g.rect(px0, py0, pw, ph, 4, F1_BG);
+        for (int i = 1; i < 4; i++) g.rect(px0, py0 + ph * i / 4f, pw, 1, 0, F1_TRACK);
+        for (int i = 1; i < 6; i++) g.rect(px0 + pw * i / 6f, py0, 1, ph, 0, F1_TRACK);
+        g.rect(px0, cy - 1, pw, 2, 0, F1_EDGE);
+        float hiS = f1NiceHi(mxS, 40f, 20f, 240f), hiR = f1NiceHi(mxR, 1500f, 500f, 6000f);
+        g.text(Fmt.dec(hiS, 0), px0 - 6, py0 + 10, 10, F1_CYAN, false, Gx.RIGHT, 40);
+        g.text("0", px0 - 6, cy + 4, 10, F1_DIM, false, Gx.RIGHT, 40);
+        g.text(Fmt.dec(hiR, 0), px0 - 6, py0 + ph, 10, F1_AMBER, false, Gx.RIGHT, 40);
+        float dx = pw / (F1_TR_N - 1), bw = Math.max(1.5f, dx - 0.3f);
+        for (int k = 0; k < n; k++) {
+            int idx = (f1TrHead - 1 - k + F1_TR_N * 2) % F1_TR_N;
+            float bx = px0 + pw - (k + 1) * dx;
+            float sv = f1TrSpd[idx];
+            if (!Float.isNaN(sv)) {
+                float hh = ph / 2f * Math.min(1f, Math.max(0f, sv / hiS));
+                if (hh > 0.5f) g.rect(bx, cy - hh, bw, hh, 0, F1_CYAN);
+            }
+            float rv = f1TrRpm[idx];
+            if (!Float.isNaN(rv)) {
+                float hh = ph / 2f * Math.min(1f, Math.max(0f, rv / hiR));
+                if (hh > 0.5f) g.rect(bx, cy + 1, bw, hh, 0, rv >= 4200 ? F1_RED : F1_AMBER);
+            }
+        }
+        g.text("3분 전", px0, y + h - 8, 10, F1_DIM, false, Gx.LEFT, 60);
+        g.text("1:30 전", px0 + pw / 2, y + h - 8, 10, F1_DIM, false, Gx.CENTER, 60);
+        g.text("지금", px0 + pw, y + h - 8, 10, F1_DIM, false, Gx.RIGHT, 60);
     }
 
-    /** 흡기온/외기온 값: "31 / 22" (없으면 "—"). */
-    private String f1IoText() {
-        String a = m.text("iat"), b = m.text("out");
-        return (a == null ? Gx.NONE : a) + " / " + (b == null ? Gx.NONE : b);
+    /** k번째 표본의 x 자리(k=0 이 가장 새 점, 오른쪽 끝). k가 커질수록 왼쪽(과거)으로 간다. */
+    static float f1TraceX(float px0, float pw, int k) {
+        return px0 + pw - k * (pw / (F1_TR_N - 1));
     }
 
-    /** 타이어 한 칸: 공기압(굵게) + 온도(작게)를 cx 가운데로 맞춰 그린다. 1번·2번 페이지 공용. */
+    /** 눈금 상한: 보이는 최대값을 step 단위로 올림(min 이상, top 이하). */
+    static float f1NiceHi(float mx, float min, float step, float top) {
+        if (Float.isNaN(mx) || mx < min) return min;
+        float v = (float) Math.ceil(mx / step) * step;
+        return Math.min(top, Math.max(min, v));
+    }
+
+    /**
+     * F1 3번 페이지: 다이노 그래프. x = 회전수(0~6000 rpm), 왼쪽 y = 마력(PS), 오른쪽 y = 토크(Nm).
+     * 1초마다 한 점씩 10분(600점)을 쌓고, 그 창 안의 최대 마력·최대 토크와 그때의 회전수를 보여 준다.
+     */
+    private void f1Dyno() {
+        f1Top("F1", f1ClockText());
+        long now = SystemClock.elapsedRealtime();
+        f1Samples(now);
+        int n = f1DyN;
+        float maxP = Float.NaN, maxT = Float.NaN, rpmP = 0, rpmT = 0;
+        for (int k = 0; k < n; k++) {
+            int idx = (f1DyHead - 1 - k + F1_DY_N * 2) % F1_DY_N;
+            float pp = f1DyPw[idx], tt = f1DyTq[idx];
+            if (Float.isNaN(tt)) continue;
+            if (Float.isNaN(maxT) || tt > maxT) { maxT = tt; rpmT = f1DyRpm[idx]; }
+            if (Float.isNaN(maxP) || pp > maxP) { maxP = pp; rpmP = f1DyRpm[idx]; }
+        }
+        float hiT = f1NiceHi(maxT, 100f, 100f, 600f), hiP = f1NiceHi(maxP, 40f, 20f, 400f);
+        float x = 16, y = 54, w = 768, h = 296;
+        g.rect(x, y, w, h, 12, F1_PANEL);
+        g.frame(x, y, w, h, 12, F1_EDGE);
+        g.text("마력 (PS)", x + 16, y + 22, 13, F1_CYAN, true, Gx.LEFT, 120);
+        g.text("최근 10분", x + w / 2, y + 22, 12, F1_DIM, false, Gx.CENTER, 120);
+        g.text("토크 (Nm)", x + w - 16, y + 22, 13, F1_AMBER, true, Gx.RIGHT, 120);
+        if (Float.isNaN(maxT)) {
+            g.text("최대 마력 — · 최대 토크 —", x + 16, y + 48, 15, F1_DIM, false, Gx.LEFT, 420);
+        } else {
+            g.text("최대 마력 " + Fmt.dec(maxP, 0) + " PS @ " + Fmt.dec(rpmP, 0) + " rpm", x + 16, y + 48, 15, F1_CYAN, true, Gx.LEFT, 420);
+            g.text("최대 토크 " + Fmt.dec(maxT, 0) + " Nm @ " + Fmt.dec(rpmT, 0) + " rpm", x + 16, y + 68, 15, F1_AMBER, true, Gx.LEFT, 420);
+        }
+        // 그래프 영역: 왼쪽 마력 눈금 52, 오른쪽 토크 눈금 52, 위 최대값 두 줄 84, 아래 x축 28
+        float px0 = x + 52, pw = w - 104, py0 = y + 84, ph = h - 84 - 28;
+        float py1 = py0 + ph, px1 = px0 + pw;
+        g.rect(px0, py0, pw, ph, 4, F1_BG);
+        for (int i = 1; i < 4; i++) g.rect(px0, py0 + ph * i / 4f, pw, 1, 0, F1_TRACK);
+        for (int i = 1; i < 6; i++) g.rect(px0 + pw * i / 6f, py0, 1, ph, 0, F1_TRACK);
+        for (int i = 1; i <= 6; i++) g.text(String.valueOf(i * 1000), px0 + pw * i / 6f, py1 + 15, 10, F1_DIM, false, Gx.CENTER, 44);
+        for (int i = 0; i <= 4; i++) {
+            float yy = py1 - ph * i / 4f;
+            g.text(Fmt.dec(hiP * i / 4f, 0), px0 - 6, yy + 4, 10, F1_CYAN, false, Gx.RIGHT, 44);
+            g.text(Fmt.dec(hiT * i / 4f, 0), px1 + 6, yy + 4, 10, F1_AMBER, false, Gx.LEFT, 44);
+        }
+        // 산점도: 마력(시안) · 토크(노랑), 최근 10분 창
+        for (int k = 0; k < n; k++) {
+            int idx = (f1DyHead - 1 - k + F1_DY_N * 2) % F1_DY_N;
+            float tt = f1DyTq[idx], pp = f1DyPw[idx], r0 = f1DyRpm[idx];
+            if (Float.isNaN(tt)) continue;
+            float px = px0 + pw * Math.min(1f, Math.max(0f, r0 / 6000f));
+            float yt = py1 - ph * Math.min(1f, Math.max(0f, tt / hiT));
+            float yp = py1 - ph * Math.min(1f, Math.max(0f, pp / hiP));
+            g.rect(px - 1.2f, yp - 1.2f, 2.4f, 2.4f, 0, F1_CYAN);
+            g.rect(px - 1.2f, yt - 1.2f, 2.4f, 2.4f, 0, F1_AMBER);
+        }
+        // 아래 3타일: 현재 엔진 부하 · 토크 · 마력
+        double rp = m.shown("rpm"), tc = m.shown("ctq");
+        String hp = Double.isNaN(rp) || Double.isNaN(tc) ? null : Fmt.dec(f1Hp(tc, rp), 0);
+        f1Tile(16, 356, 252, 63, "엔진 부하", m.text("load"), "%", F1_CYAN);
+        f1Tile(274, 356, 252, 63, "토크", m.text("ctq"), "Nm", F1_AMBER);
+        f1Tile(532, 356, 252, 63, "마력", hp, "PS", F1_CYAN);
+    }
+
+    /** 타이어 한 칸: 공기압(굵게) + 온도(작게)를 cx 가운데로 맞춰 그린다. */
     private void f1TireCell(float cx, float y, int i) {
         String tp = vtxt("tp" + i), tt = m.text("tt" + i);
         String ts = tt == null ? Gx.NONE : tt + "°";
@@ -1023,14 +1110,6 @@ final class Ui {
         float x = cx - (pw + 5 + tw) / 2;
         g.text(tp, x, y, 16, ink("tp" + i), true, Gx.LEFT, 999);
         g.text(ts, x + pw + 5, y, 11, F1_DIM, false, Gx.LEFT, 999);
-    }
-
-    /** F1 2번 페이지 작은 타일: 라벨 위, 값·단위 아래 — 둘 다 타일 가운데 정렬(타일 3개). */
-    private void f1SmallTile(float x, float y, float w, float h, String label, String v, String unit, int col) {
-        g.rect(x, y, w, h, 10, F1_PANEL);
-        g.frame(x, y, w, h, 10, F1_EDGE);
-        g.text(label, x + w / 2, y + 24, 11, F1_DIM, false, Gx.CENTER, w - 12);
-        g.val(v, unit, x + w / 2, y + 53, 22, 12, col, Gx.CENTER, w - 12);
     }
 
     /** 공기량 그래프 카드: 최근 60초 막대, 세로 눈금은 보이는 최대값에 맞춰 40/80/120/200/400 g/s 중에서 고른다. */
@@ -1285,12 +1364,19 @@ final class Ui {
         return (v < 0 ? "−" : "+") + Fmt.dec(Math.abs(v), 1);
     }
 
+    /** 맨 위 왼쪽 F1 버튼이 가는 다음 페이지: 게이지 → 추이(2) → 다이노(3) → 게이지. */
+    private int f1NextPage() {
+        if (tab == Theme.PAGE_F1_DRIVE) return Theme.PAGE_F1_TRACE;
+        if (tab == Theme.PAGE_F1_TRACE) return Theme.PAGE_F1_DYNO;
+        return Theme.PAGE_F1_DRIVE;
+    }
+
     private void f1Top(String head, String sub) {
         g.rect(0, 0, W, 48, 0, F1_BG);
         g.rect(16, 10, 5, 28, 2, F1_RED);
         // 맨 위 왼쪽 F1: 누를 수 있는 버튼. 1번 페이지에서는 누르면 다음(F1 2번 그래프) 페이지로,
         // 2번 페이지에서는 누르면 1번 페이지로 돌아간다.
-        boolean down = spot(24, 6, 64, 36, "tab:" + (tab == Theme.PAGE_F1_DPF ? Theme.PAGE_F1_DRIVE : Theme.PAGE_F1_DPF));
+        boolean down = spot(24, 6, 64, 36, "tab:" + f1NextPage());
         if (down) g.rect(24, 6, 64, 36, 8, F1_PANEL);
         g.text(head, 30, 32, 22, F1_INK, true, Gx.LEFT, 120);
         float tw = g.text(sub, 96, 32, 16, F1_DIM, false, Gx.LEFT, 300);
