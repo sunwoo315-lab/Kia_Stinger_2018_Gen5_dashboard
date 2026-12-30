@@ -841,8 +841,8 @@ final class Ui {
         g.frame(16, 54, 252, 192, 12, F1_EDGE);
         f1ArcGauge(142, 154, 86, 72, "0", Fmt.num(f1Rpm.max / 1000.0), rpm / rpmMaxF, new int[]{F1_CYAN, F1_AMBER, F1_RED});
         g.text("RPM", 142, 118, 16, F1_DIM, true, Gx.CENTER, 160);
-        g.val(m.text("rpm"), "rpm", 142, 188, 40, 16, F1_INK, Gx.CENTER, 150);
-        g.text("×1000  ·  최대 " + Fmt.num(f1Rpm.max / 1000.0), 142, 212, 12, F1_DIM, false, Gx.CENTER, 170);
+        g.val(m.text("rpm"), null, 142, 188, 40, 16, F1_INK, Gx.CENTER, 150);
+        g.text("×1000", 142, 212, 12, F1_DIM, false, Gx.CENTER, 170);
         // 가운데: GEAR 박스(위로) + 그 아래 BOOST 그래프
         f1GearBox(false);
         f1BoostGraph(276, 176, 248, 70, bv);
@@ -851,8 +851,8 @@ final class Ui {
         g.frame(532, 54, 252, 192, 12, F1_EDGE);
         f1ArcGauge(658, 154, 86, 72, "0", "" + f1Spd.max, spd / spdMaxF, new int[]{F1_CYAN, F1_AMBER, F1_RED});
         g.text("SPEED", 658, 118, 16, F1_DIM, true, Gx.CENTER, 160);
-        g.val(m.text("spd"), "km/h", 658, 188, 44, 16, F1_INK, Gx.CENTER, 160);
-        g.text("km/h  ·  최대 " + f1Spd.max, 658, 212, 12, F1_DIM, false, Gx.CENTER, 180);
+        g.val(m.text("spd"), null, 658, 188, 44, 16, F1_INK, Gx.CENTER, 160);
+        g.text("km/h", 658, 212, 12, F1_DIM, false, Gx.CENTER, 180);
         // 아래: 스탯 타일 5개 + 마지막 넓은 타일(주행정보 왼쪽 / 평균연비·소모연료량 오른쪽 2단)
         float tripW = 226f, tw = (768 - tripW - 30) / 5f;
         for (int i = 0; i < 6; i++) {
@@ -870,25 +870,45 @@ final class Ui {
     }
 
     /**
-     * GEAR 박스: 왼쪽에 기어 값 크게, 오른쪽 위 락업, 오른쪽 아래 순간분사량(cc/m). 1번·2번 페이지 공용.
-     * compact=false(1번 페이지) 276,54,248×116 그대로, compact=true(2번 페이지)는 높이만 90으로 줄여
-     * 그래프 4개가 들어갈 자리를 만든다(글자는 같은 배치에서 위로 당겨 놓는다).
+     * GEAR 박스: 왼쪽에 기어 값 크게, 오른쪽은 두 줄 — 윗줄 `락업 ON`, 아랫줄 `순간분사량 100 cc/m` (라벨·값 한 줄).
+     * 1번·2번 페이지 공용. compact=false(1번 페이지) 276,54,248×116 그대로, compact=true(2번 페이지)는
+     * 높이만 90으로 줄여 그래프 4개가 들어갈 자리를 만든다.
      */
     private void f1GearBox(boolean compact) {
-        float top = 54, h = compact ? 90 : 116, dy = compact ? -14f : 0f;
+        float top = 54, h = compact ? 90 : 116;
         float base = compact ? top + h - 12 : 144;         // 기어 글자 밑줄 자리
         float gearSize = compact ? 70 : 84;
         g.rect(276, top, 248, h, 12, F1_PANEL);
         g.frame(276, top, 248, h, 12, F1_EDGE);
         boolean hasGear = m.gear() != null;
         g.text(hasGear ? m.gear() : Gx.NONE, 338, base, hasGear ? gearSize : (compact ? 42 : 46), hasGear ? F1_RED : F1_DIM, true, Gx.CENTER, 120);
-        // 락업: 라벨 위 / ON·OFF 값 아래(크게)
+        // 오른쪽 두 줄: 락업 ON / 순간분사량 100 cc/m (라벨 + 값 한 줄, 가운데 정렬)
         boolean lockOn = m.shown("lock") > .5;
-        g.text("락업", 462, 80 + dy, 12, F1_DIM, false, Gx.CENTER, 116);
-        g.text(vtxt("lock"), 462, 108 + dy, 26, lockOn ? F1_GREEN : F1_DIM, true, Gx.CENTER, 116);
-        // 순간분사량은 라벨 위, 값(100 cc/m) 아래 2줄
-        g.text("순간분사량", 462, 130 + dy, 11, F1_DIM, false, Gx.CENTER, 116);
-        g.val(f1CcNum(), "cc/m", 462, 155 + dy, 16, 10, F1_INK, Gx.CENTER, 116);
+        if (compact) {
+            f1GearLine(462, 85, "락업", 12, vtxt("lock"), 22, null, 0, lockOn ? F1_GREEN : F1_DIM, 116);
+            f1GearLine(462, 128, "순간분사량", 10, f1CcNum(), 15, "cc/m", 9, F1_INK, 116);
+        } else {
+            f1GearLine(462, 98, "락업", 13, vtxt("lock"), 26, null, 0, lockOn ? F1_GREEN : F1_DIM, 116);
+            f1GearLine(462, 148, "순간분사량", 11, f1CcNum(), 17, "cc/m", 10, F1_INK, 116);
+        }
+    }
+
+    /**
+     * GEAR 박스 오른쪽 한 줄: 라벨(작게, 회색) 오른쪽에 값(굵게, 색) + 단위(작게, 회색)를 붙여 한 줄로 그린다.
+     * 줄 전체를 cx 가운데로 맞추고, maxW 보다 넓으면 글자 크기를 함께 줄여 넘치지 않게 한다.
+     */
+    private void f1GearLine(float cx, float y, String label, float ls, String val, float vs, String unit, float us, int valCol, float maxW) {
+        String v = val == null ? Gx.NONE : val;
+        float gap = 5, ugap = 4;
+        float lw = g.width(label, ls, false);
+        float vw = g.width(v, vs, true);
+        float uw = unit != null && unit.length() > 0 ? ugap + g.width(unit, us, false) : 0;
+        float total = lw + gap + vw + uw;
+        float k = total > maxW ? maxW / total : 1f;
+        float x = cx - total * k / 2;
+        g.text(label, x, y, ls * k, F1_DIM, false, Gx.LEFT, 999);
+        g.text(v, x + (lw + gap) * k, y, vs * k, valCol, true, Gx.LEFT, 999);
+        if (uw > 0) g.text(unit, x + (lw + gap + vw + ugap) * k, y, us * k, F1_DIM, false, Gx.LEFT, 999);
     }
 
     /**
@@ -915,13 +935,11 @@ final class Ui {
         g.frame(440, 322, 128, 97, 12, F1_EDGE);
         g.text("타이어", 452, 340, 12, F1_DIM, true, Gx.LEFT, 50);
         g.text("psi / °C", 556, 340, 10, F1_DIM, false, Gx.RIGHT, 48);
-        float[] tpx = {452, 508, 452, 508};
-        float[] tpy = {374, 374, 404, 404};
-        for (int i = 0; i < 4; i++) {
-            float pw = g.text(vtxt("tp" + i), tpx[i], tpy[i], 16, ink("tp" + i), true, Gx.LEFT, 26);
-            String tt = m.text("tt" + i);
-            g.text(tt == null ? Gx.NONE : tt + "°", tpx[i] + pw + 5, tpy[i], 11, F1_DIM, false, Gx.LEFT, 26);
-        }
+        // 2×2 칸 가운데 정렬(열 중심 472·536, 줄 371·403)
+        f1TireCell(472, 371, 0);
+        f1TireCell(536, 371, 1);
+        f1TireCell(472, 403, 2);
+        f1TireCell(536, 403, 3);
         // ④ 배터리: 전압(10~15 V 고정) + 전류(실측 민맥스) 한 그래프, 색으로 구분
         f1BatGraphBox(576, 322, 208, 97);
     }
@@ -951,8 +969,8 @@ final class Ui {
         g.frame(16, 54, 252, 192, 12, F1_EDGE);
         f1ArcGauge(142, 154, 86, 72, "0", Fmt.num(f1Rpm.max / 1000.0), rpm / rpmMaxF, new int[]{F1_CYAN, F1_AMBER, F1_RED});
         g.text("RPM", 142, 118, 16, F1_DIM, true, Gx.CENTER, 160);
-        g.val(m.text("rpm"), "rpm", 142, 188, 40, 16, F1_INK, Gx.CENTER, 150);
-        g.text("×1000  ·  최대 " + Fmt.num(f1Rpm.max / 1000.0), 142, 212, 12, F1_DIM, false, Gx.CENTER, 170);
+        g.val(m.text("rpm"), null, 142, 188, 40, 16, F1_INK, Gx.CENTER, 150);
+        g.text("×1000", 142, 212, 12, F1_DIM, false, Gx.CENTER, 170);
         // 가운데 위: GEAR 박스(1번 페이지 모양을 2번 페이지에서는 높이만 줄여 90)
         f1GearBox(true);
         // 가운데 한 열: GEAR 박스 아래로 BOOST → 공기량 → 차압 → 배터리, 네 그래프 높이를 똑같이(50) 한다
@@ -966,8 +984,8 @@ final class Ui {
         g.frame(532, 54, 252, 192, 12, F1_EDGE);
         f1ArcGauge(658, 154, 86, 72, "0", "" + f1Spd.max, spd / spdMaxF, new int[]{F1_CYAN, F1_AMBER, F1_RED});
         g.text("SPEED", 658, 118, 16, F1_DIM, true, Gx.CENTER, 160);
-        g.val(m.text("spd"), "km/h", 658, 188, 44, 16, F1_INK, Gx.CENTER, 160);
-        g.text("km/h  ·  최대 " + f1Spd.max, 658, 212, 12, F1_DIM, false, Gx.CENTER, 180);
+        g.val(m.text("spd"), null, 658, 188, 44, 16, F1_INK, Gx.CENTER, 160);
+        g.text("km/h", 658, 212, 12, F1_DIM, false, Gx.CENTER, 180);
         // 왼쪽 아래: 미션오일 · 냉각수 · 흡기온/외기온 (작은 타일 3개, 1번 페이지 타일 순서 그대로)
         float tw = (252 - 12) / 3f;
         f1SmallTile(16, 252, tw, 64, "미션오일", m.text("atf"), "°C", F1_CYAN);
@@ -996,13 +1014,11 @@ final class Ui {
         g.frame(532, 322, 252, 97, 12, F1_EDGE);
         g.text("타이어", 544, 340, 12, F1_DIM, true, Gx.LEFT, 50);
         g.text("psi / °C", 770, 340, 10, F1_DIM, false, Gx.RIGHT, 48);
-        float[] tpx = {544, 664, 544, 664};
-        float[] tpy = {374, 374, 404, 404};
-        for (int i = 0; i < 4; i++) {
-            float pw = g.text(vtxt("tp" + i), tpx[i], tpy[i], 16, ink("tp" + i), true, Gx.LEFT, 30);
-            String tt = m.text("tt" + i);
-            g.text(tt == null ? Gx.NONE : tt + "°", tpx[i] + pw + 5, tpy[i], 11, F1_DIM, false, Gx.LEFT, 30);
-        }
+        // 2×2 칸 가운데 정렬(열 중심 595·721, 줄 371·403)
+        f1TireCell(595, 371, 0);
+        f1TireCell(721, 371, 1);
+        f1TireCell(595, 403, 2);
+        f1TireCell(721, 403, 3);
     }
 
     /** 흡기온/외기온 값: "31 / 22" (없으면 "—"). */
@@ -1011,12 +1027,22 @@ final class Ui {
         return (a == null ? Gx.NONE : a) + " / " + (b == null ? Gx.NONE : b);
     }
 
-    /** F1 2번 페이지 작은 타일: 라벨 왼쪽 위, 값·단위 왼쪽 아래(타일 3개). */
+    /** 타이어 한 칸: 공기압(굵게) + 온도(작게)를 cx 가운데로 맞춰 그린다. 1번·2번 페이지 공용. */
+    private void f1TireCell(float cx, float y, int i) {
+        String tp = vtxt("tp" + i), tt = m.text("tt" + i);
+        String ts = tt == null ? Gx.NONE : tt + "°";
+        float pw = g.width(tp, 16, true), tw = g.width(ts, 11, false);
+        float x = cx - (pw + 5 + tw) / 2;
+        g.text(tp, x, y, 16, ink("tp" + i), true, Gx.LEFT, 999);
+        g.text(ts, x + pw + 5, y, 11, F1_DIM, false, Gx.LEFT, 999);
+    }
+
+    /** F1 2번 페이지 작은 타일: 라벨 위, 값·단위 아래 — 둘 다 타일 가운데 정렬(타일 3개). */
     private void f1SmallTile(float x, float y, float w, float h, String label, String v, String unit, int col) {
         g.rect(x, y, w, h, 10, F1_PANEL);
         g.frame(x, y, w, h, 10, F1_EDGE);
-        g.text(label, x + 10, y + 24, 11, F1_DIM, false, Gx.LEFT, w - 16);
-        g.val(v, unit, x + 10, y + 53, 22, 12, col, Gx.LEFT, w - 16);
+        g.text(label, x + w / 2, y + 24, 11, F1_DIM, false, Gx.CENTER, w - 12);
+        g.val(v, unit, x + w / 2, y + 53, 22, 12, col, Gx.CENTER, w - 12);
     }
 
     /** 공기량 그래프 카드: 최근 60초 막대, 세로 눈금은 보이는 최대값에 맞춰 40/80/120/200/400 g/s 중에서 고른다. */

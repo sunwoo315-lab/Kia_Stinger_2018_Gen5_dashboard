@@ -178,7 +178,7 @@ public final class ThemeShot {
         ok("f1 F1 button goes to page 2", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_DPF)));
         draw("t_f1_p2_go");
         ok("f1 page2 keeps gear box", shows("락업") && shows("순간분사량") && shows("cc/m") && (shows("ON") || shows("OFF")) && (shows("D5") || shows("D4") || shows("D3") || shows("D2") || shows("D1") || shows("D6") || shows("D7") || shows("D8")));
-        ok("f1 page2 keeps gauges", shows("RPM") && shows("SPEED") && shows("×1000  ·  최대") && shows("km/h  ·  최대"));
+        ok("f1 page2 keeps gauges", shows("RPM") && shows("SPEED") && shows("×1000") && !shows("최대"));
         ok("f1 page2 graphs in one column below gear", col4("BOOST", "공기량", "차압", "배터리") && gearAboveGraphs() && graphGapEven());
         ok("f1 page2 no min/max labels", !shows("+0.5") && !shows("15 V") && !hasText("−0.8"));
         ok("f1 page2 left column", shows("미션오일") && shows("냉각수") && shows("흡기온/외기온") && shows("DPF 잔량") && shows("재생 후 주행") && shows("DPF 황"));
@@ -311,23 +311,24 @@ public final class ThemeShot {
         float s2 = sm.shown(3600, t0 + 250, 250);
         ok("scale shown approaches target", s2 > s1 && s2 < 3600);
 
-        // ---- F1 가변 눈금 화면: RPM 3200 -> 최대 4, 4200 -> 최대 5, 속도 165 -> 최대 180
+        // ---- F1 가변 눈금 화면: RPM 3200 -> max 3200, 4200 -> max 4200, 속도 165 -> max 180.
+        //      게이지 아래 글자는 이제 ×1000 / km/h 만 (최대 … 글자 삭제).
         state("on 62 3200 130 48210 0 48");
         run(3000);
         draw("t_f1_rpm4000");
-        ok("f1 rpm max 3.2 label", shows("×1000  ·  최대 3.2"));
+        ok("f1 rpm max 3.2", ((Ui.F1Scale) getField(ui(), "f1Rpm")).max == 3200 && shows("×1000") && !shows("최대"));
         state("on 62 4200 130 48210 0 48");
         run(3000);
         draw("t_f1_rpm4200");
-        ok("f1 rpm max 4.2 label", shows("×1000  ·  최대 4.2"));
+        ok("f1 rpm max 4.2", ((Ui.F1Scale) getField(ui(), "f1Rpm")).max == 4200 && !shows("최대"));
         state("on 165 1850 130 48210 0 48");
         run(3000);
         draw("t_f1_spd180");
-        ok("f1 speed max 180 label", shows("km/h  ·  최대 180"));
+        ok("f1 speed max 180", ((Ui.F1Scale) getField(ui(), "f1Spd")).max == 180 && shows("km/h") && !shows("최대"));
         state("on 230 1850 130 48210 0 48");
         run(3000);
         draw("t_f1_spd200");
-        ok("f1 speed max 200 label", shows("km/h  ·  최대 200"));
+        ok("f1 speed max 200", ((Ui.F1Scale) getField(ui(), "f1Spd")).max == 200 && !shows("최대"));
         // 65초 기다리면(운전자가 서행) 눈금이 내려오는 것은 F1Scale 단위 시험에서 확인했다
         // (여기서 run(65000)을 하면 v3.4 B안: 시동 ON + OBD 미연결 60초 종료 규칙에 걸린다).
         // 부스트 그래프: 양수 부스트와 값 표시
