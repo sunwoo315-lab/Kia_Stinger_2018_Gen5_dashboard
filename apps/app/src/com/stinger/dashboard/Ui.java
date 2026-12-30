@@ -846,7 +846,7 @@ final class Ui {
         g.val(m.text("rpm"), "rpm", 142, 188, 40, 16, F1_INK, Gx.CENTER, 150);
         g.text("×1000  ·  최대 " + Fmt.num(f1Rpm.max / 1000.0), 142, 212, 12, F1_DIM, false, Gx.CENTER, 170);
         // 가운데: GEAR 박스(위로) + 그 아래 BOOST 그래프
-        f1GearBox();
+        f1GearBox(false);
         f1BoostGraph(276, 176, 248, 70, bv);
         // 오른쪽 속도 게이지
         g.rect(532, 54, 252, 192, 12, F1_PANEL);
@@ -871,19 +871,26 @@ final class Ui {
         f1Bottom();
     }
 
-    /** GEAR 박스(276,54,248×116): 왼쪽에 기어 값 크게, 오른쪽 위 락업, 오른쪽 아래 순간분사량(cc/m). 1번·2번 페이지 공용. */
-    private void f1GearBox() {
-        g.rect(276, 54, 248, 116, 12, F1_PANEL);
-        g.frame(276, 54, 248, 116, 12, F1_EDGE);
+    /**
+     * GEAR 박스: 왼쪽에 기어 값 크게, 오른쪽 위 락업, 오른쪽 아래 순간분사량(cc/m). 1번·2번 페이지 공용.
+     * compact=false(1번 페이지) 276,54,248×116 그대로, compact=true(2번 페이지)는 높이만 90으로 줄여
+     * 그래프 4개가 들어갈 자리를 만든다(글자는 같은 배치에서 위로 당겨 놓는다).
+     */
+    private void f1GearBox(boolean compact) {
+        float top = 54, h = compact ? 90 : 116, dy = compact ? -14f : 0f;
+        float base = compact ? top + h - 12 : 144;         // 기어 글자 밑줄 자리
+        float gearSize = compact ? 70 : 84;
+        g.rect(276, top, 248, h, 12, F1_PANEL);
+        g.frame(276, top, 248, h, 12, F1_EDGE);
         boolean hasGear = m.gear() != null;
-        g.text(hasGear ? m.gear() : Gx.NONE, 338, 144, hasGear ? 84 : 46, hasGear ? F1_RED : F1_DIM, true, Gx.CENTER, 120);
+        g.text(hasGear ? m.gear() : Gx.NONE, 338, base, hasGear ? gearSize : (compact ? 42 : 46), hasGear ? F1_RED : F1_DIM, true, Gx.CENTER, 120);
         // 락업: 라벨 위 / ON·OFF 값 아래(크게)
         boolean lockOn = m.shown("lock") > .5;
-        g.text("락업", 462, 80, 12, F1_DIM, false, Gx.CENTER, 116);
-        g.text(vtxt("lock"), 462, 108, 26, lockOn ? F1_GREEN : F1_DIM, true, Gx.CENTER, 116);
+        g.text("락업", 462, 80 + dy, 12, F1_DIM, false, Gx.CENTER, 116);
+        g.text(vtxt("lock"), 462, 108 + dy, 26, lockOn ? F1_GREEN : F1_DIM, true, Gx.CENTER, 116);
         // 순간분사량은 라벨 위, 값(100 cc/m) 아래 2줄
-        g.text("순간분사량", 462, 130, 11, F1_DIM, false, Gx.CENTER, 116);
-        g.val(f1CcNum(), "cc/m", 462, 155, 16, 10, F1_INK, Gx.CENTER, 116);
+        g.text("순간분사량", 462, 130 + dy, 11, F1_DIM, false, Gx.CENTER, 116);
+        g.val(f1CcNum(), "cc/m", 462, 155 + dy, 16, 10, F1_INK, Gx.CENTER, 116);
     }
 
     /**
@@ -924,9 +931,9 @@ final class Ui {
     /**
      * F1 2번 페이지(사용자 그림): 1번 페이지 배치 그대로 두고 가운데만 바꾼다.
      * - 왼쪽 위: RPM 원형 게이지(가변 눈금) 그대로, 오른쪽 위: SPEED 원형 게이지 그대로.
-     * - 가운데: GEAR 박스(기어·락업·순간분사량, 1번 페이지와 같은 자리·같은 모양) 위 그대로, 그 아래로
-     *   BOOST → 공기량 → 차압 → 배터리 그래프 4개를 한 열로 세로로(1번 페이지에 있던 BOOST·공기량·차압·배터리 자리를 이어서,
-     *   min/max 라벨 없이 그 자리까지 그래프를 키운다). 그래프가 얇아진 자리에는 GEAR 박스가 그대로 남는다.
+     * - 가운데: GEAR 박스(기어·락업·순간분사량)는 높이를 줄여(116→90) 위에 두고, 그 아래로
+     *   BOOST → 공기량 → 차압 → 배터리 그래프 4개를 한 열로 세로로 쌓는다. 네 그래프 높이는 모두 같다(50).
+     *   min/max 라벨은 빼고 그 자리까지 그래프를 채운다.
      * - 왼쪽 아래: 미션오일 · 냉각수 · 흡기온/외기온(작은 타일 3개) + 그 아래 DPF 잔량/온도/재생 후 주행/DPF 황 카드.
      * - 오른쪽 아래: 주행정보(주행거리/평균연비/주행시간/소모연료량) + 타이어 공기압·온도 2×2.
      * 맨 위 왼쪽 F1 버튼(1번 ↔ 2번)과 오른쪽 위 설정 버튼은 f1Top 이 그린다.
@@ -948,14 +955,14 @@ final class Ui {
         g.text("RPM", 142, 118, 16, F1_DIM, true, Gx.CENTER, 160);
         g.val(m.text("rpm"), "rpm", 142, 188, 40, 16, F1_INK, Gx.CENTER, 150);
         g.text("×1000  ·  최대 " + Fmt.num(f1Rpm.max / 1000.0), 142, 212, 12, F1_DIM, false, Gx.CENTER, 170);
-        // 가운데 위: GEAR 박스(1번 페이지 그대로 — 기어·락업·순간분사량)
-        f1GearBox();
-        // 가운데 한 열: GEAR 박스 아래로 BOOST → 공기량 → 차압 → 배터리 (min/max 라벨 없음 → 그래프가 커진다)
-        float gx = 276, gw = 248;
-        f1BoostGraph(gx, 176, gw, 49, bv, false);
-        f1MafGraph(gx, 230, gw, 49, false);
-        f1DpGraphBox(gx, 284, gw, 49, false);
-        f1BatGraphBox(gx, 338, gw, 36, false);
+        // 가운데 위: GEAR 박스(1번 페이지 모양을 2번 페이지에서는 높이만 줄여 90)
+        f1GearBox(true);
+        // 가운데 한 열: GEAR 박스 아래로 BOOST → 공기량 → 차압 → 배터리, 네 그래프 높이를 똑같이(50) 한다
+        float gx = 276, gw = 248, gh = 50f;
+        f1BoostGraph(gx, 150, gw, gh, bv, false);
+        f1MafGraph(gx, 206, gw, gh, false);
+        f1DpGraphBox(gx, 262, gw, gh, false);
+        f1BatGraphBox(gx, 318, gw, gh, false);
         // 오른쪽 속도 게이지(1번 페이지 그대로)
         g.rect(532, 54, 252, 192, 12, F1_PANEL);
         g.frame(532, 54, 252, 192, 12, F1_EDGE);

@@ -179,7 +179,7 @@ public final class ThemeShot {
         draw("t_f1_p2_go");
         ok("f1 page2 keeps gear box", shows("락업") && shows("순간분사량") && shows("cc/m") && (shows("ON") || shows("OFF")) && (shows("D5") || shows("D4") || shows("D3") || shows("D2") || shows("D1") || shows("D6") || shows("D7") || shows("D8")));
         ok("f1 page2 keeps gauges", shows("RPM") && shows("SPEED") && shows("×1000  ·  최대") && shows("km/h  ·  최대"));
-        ok("f1 page2 graphs in one column below gear", col4("BOOST", "공기량", "차압", "배터리") && gearAboveGraphs());
+        ok("f1 page2 graphs in one column below gear", col4("BOOST", "공기량", "차압", "배터리") && gearAboveGraphs() && graphGapEven());
         ok("f1 page2 no min/max labels", !shows("+0.5") && !shows("15 V") && !hasText("−0.8"));
         ok("f1 page2 left column", shows("미션오일") && shows("냉각수") && shows("흡기온/외기온") && shows("DPF 잔량") && shows("재생 후 주행") && shows("DPF 황"));
         ok("f1 page2 right column", shows("주행거리") && shows("평균연비") && shows("주행시간") && shows("소모연료량") && shows("타이어") && shows("psi / °C"));
@@ -586,6 +586,20 @@ public final class ThemeShot {
             if (x.s.equals("BOOST")) boost = x;
         }
         return lock != null && boost != null && lock.r.getMaxY() <= boost.r.getMinY() + 2;
+    }
+
+    /** 2번 페이지 가운데 열에서 그래프 4개(BOOST·공기량·차압·배터리)의 세로 간격이 모두 같은지(=높이·간격이 균등). */
+    static boolean graphGapEven() {
+        Canvas cv = draw(null);
+        Canvas.T[] t = new Canvas.T[4];
+        String[] names = {"BOOST", "공기량", "차압", "배터리"};
+        for (Canvas.T x : cv.texts)
+            for (int i = 0; i < 4; i++) if (x.s.equals(names[i])) t[i] = x;
+        for (Canvas.T x : t) if (x == null) return false;
+        double g1 = t[1].r.getMinY() - t[0].r.getMinY();
+        double g2 = t[2].r.getMinY() - t[1].r.getMinY();
+        double g3 = t[3].r.getMinY() - t[2].r.getMinY();
+        return Math.abs(g1 - g2) <= 3 && Math.abs(g2 - g3) <= 3;
     }
 
     /** 점점 아래로 쌓인 같은 칸(같은 왼쪽·같은 폭)인지. 화면에 한 번씩만 나오는 제목 4개를 찾는다. */
