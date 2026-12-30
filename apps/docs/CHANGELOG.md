@@ -693,6 +693,20 @@ Veloster N 대시보드(`reikop/veloster-n-dashboard`)의 `05-performance`·`01-
 - **시험**: CoreTest **1241 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**(21개 파일), ThemeShot **154 checks, 0 failed, 0 layout problems**.
 - **버전**: versionCode 36 / versionName 3.4.11. APK SHA-256 `3698960BC00055639C3B39536BDFC5F310F2C9A6528073578C2F981473984DCD`(MD5 `ED2459E52113CE78AC7EC62639B68578`). 로컬 `dashboard.apk`, `E:\dashboard.apk`에 넣었다(이전 E: v3.4.10 파일은 임시 `dashboard-v3.4.10-E-backup.apk`로 백업). 부팅 훅·로그 스크립트 변경 없음.
 
+## 0zi. v3.4.11 F1 테마 2페이지 — 그래프 4개 한 열 (versionCode 36, 2026-12-30)
+
+F1 테마를 2페이지로 나눴습니다. 1번 페이지는 지금 F1 화면 그대로, **맨 위 왼쪽 `F1`을 누르면 다음 페이지**로 넘어갑니다.
+2번 페이지는 1번에서 **GEAR 박스(락업·순간분사량)를 빼고**, 그래프 4개(`BOOST`·`공기량`·`차압`·`배터리`)를 **가운데 한 열(세로)** 로 모읍니다.
+그래프의 **min/max 라벨을 빼고** 그 자리까지 그래프를 키운고, 왼쪽·오른쪽에 정보를 다시 배치했습니다.
+
+- `core/Theme.java`: `PAGES[F1] = {PAGE_F1_DRIVE, PAGE_F1_DPF, PAGE_SIG}`(탭 `게이지`·`그래프`·`설정`), 자동 화면은 게이지 ↔ 그래프 2페이지 순환.
+- `Ui.f1Top`: 맨 위 왼쪽 `F1`을 버튼으로(`24,6,64×36`) — 1번에서 누르면 2번(`tab:PAGE_F1_DPF`), 2번에서 누르면 1번(`tab:PAGE_F1_DRIVE`).
+- `Ui.f1Graphs`: 2번 페이지 렌더러 — 가운데 한 열 그래프 4개(`ticks=false`로 min/max 라벨 제거), 왼쪽 RPM 값 카드·미션오일·냉각수·흡기온/외기온, 오른쪽 DPF 2×2·타이어 2×2·엔진 부하·주행정보 2×2.
+- `Ui.f1Samples`: 그래프 표본·눈금 갱신을 1번·2번 페이지 공용으로 묶음.
+- `Ui.f1TabKeys`: 2번 페이지(그래프)에서는 오른쪽 위 설정 버튼을 그리지 않음(1번 페이지의 설정 버튼으로 신호 확인으로 감).
+- 시험: CoreTest **1249 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**, ThemeShot **171 checks, 0 failed, 0 layout problems**.
+- 버전: versionCode 36 / versionName 3.4.11 유지(같은 릴리스 에셋 교체). APK **180,978 bytes**, SHA-256 `8C5274903D27DA97EB1D9649B85B36204BA7CBDBE8D4FC4512FE63E207F90D0A` (MD5 `D6A97A27DA698DF540021FB9694D72AC`).
+
 ## 1. 무엇을 바꿨나 (요약)
 
 ### 배경

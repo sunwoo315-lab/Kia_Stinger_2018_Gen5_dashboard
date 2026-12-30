@@ -164,12 +164,44 @@ public final class ThemeShot {
         run(5000);
         draw("t_f1_go");
         // F1은 탭바 없이 한 화면: 게이지+DPF가 같이 보이고, 설정 단추가 있다
-        ok("f1 one page no tab bar", ui().has("tab:" + Theme.PAGE_SIG) && !ui().has("tab:" + Theme.PAGE_ECO) && !ui().has("tab:" + Theme.PAGE_F1_DRIVE));
+        ok("f1 gauge page no tab bar", ui().has("tab:" + Theme.PAGE_SIG) && ui().has("tab:" + Theme.PAGE_F1_DPF)
+            && !ui().has("tab:" + Theme.PAGE_ECO) && !ui().has("tab:" + Theme.PAGE_F1_DRIVE));
         ok("f1 boost scale default +0.5", shows("+0.5"));
         // F1 상단 시각 옆에 년도·날짜·요일
         boolean f1d = shows("2026-") || shows("2027-") || shows("2028-");
         ok("f1 top has date", f1d);
         ok("f1 shows dpf and drive together", shows("DPF 잔량") && shows("SPEED") && shows("락업") && shows("차압") && shows("타이어") && shows("배터리"));
+        // ---- F1 2번 페이지: 왼쪽 위 F1을 누르면 넘어간다. GEAR 박스가 빠지고 그래프 4개가 한 열(세로)로 모이며 min/max 라벨이 없다
+        tap("tab:" + Theme.PAGE_F1_DPF);
+        ok("f1 F1 button goes to page 2", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_DPF)));
+        draw("t_f1_p2_go");
+        ok("f1 page2 has no gear box", !shows("락업") && !shows("순간분사량") && !shows("cc/m") && !shows("ON") && !shows("OFF") && !shows("D5") && !shows("D4"));
+        ok("f1 page2 graphs in one column", col4("BOOST", "공기량", "차압", "배터리"));
+        ok("f1 page2 no min/max labels", !shows("+0.5") && !shows("15 V") && !hasText("−0.8"));
+        ok("f1 page2 keeps info both sides", shows("미션오일") && shows("냉각수") && shows("흡기온/외기온") && shows("DPF 잔량")
+            && shows("타이어") && shows("엔진 부하") && shows("주행거리") && shows("평균연비") && shows("소모연료량"));
+        ok("f1 page2 has F1 button back", ui().has("tab:" + Theme.PAGE_F1_DRIVE) && !ui().has("tab:" + Theme.PAGE_F1_DPF) && !ui().has("tab:" + Theme.PAGE_SIG));
+        tap("tab:" + Theme.PAGE_F1_DRIVE);
+        ok("f1 page2 F1 button back to gauge", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_DRIVE)));
+        // 2번 페이지 그래프도 1번과 같은 표본으로 갱신된다(값 표시가 있으면 그래프가 그려진 것).
+        // 차압·공기량 프레임을 심은 뒤 바로 2번 페이지를 그려 확인하고, 1번 페이지 시험 전에 원래 상태로 되돌린다.
+        state("on 62 1850 130 48210 0 48");
+        run(2000);
+        byte[] dpf = new byte[40];
+        dpf[31] = (byte) 27; // 22E0F1 d[31] 차압 ×4.31373 −100 ≈ 16.5 hPa
+        putFrame(com.stinger.dashboard.core.Obd.DPF, dpf);
+        byte[] maf = new byte[4];
+        maf[0] = (byte) ((24 * 100) >> 8 & 0xFF);
+        maf[1] = (byte) ((24 * 100) & 0xFF);
+        putFrame(com.stinger.dashboard.core.Obd.MAF, maf);
+        tap("tab:" + Theme.PAGE_F1_DPF);
+        draw("t_f1_p2_go2");
+        ok("f1 page2 shows values", shows("BOOST") && shows("공기량") && shows("차압") && shows("배터리") && shows("hPa") && shows("g/s"));
+        dropFrame(com.stinger.dashboard.core.Obd.DPF);
+        dropFrame(com.stinger.dashboard.core.Obd.MAF);
+        tap("tab:" + Theme.PAGE_F1_DRIVE);
+        state("on 62 1850 130 48210 0 48");
+        run(1200);
         // 설정 단추 → 설정 페이지(테마·UI 강화·자동 화면·기록) → 게이지로 돌아오기
         tap("tab:" + Theme.PAGE_SIG);
         draw("t_f1_settings");
@@ -429,7 +461,7 @@ public final class ThemeShot {
         ok("f1 setup button", ui().has("tab:" + Theme.PAGE_SIG));
         ui().act("tab:1"); // F1에 없는 페이지 번호 → 탭 순서(1) = 설정(신호 확인)
         draw(null);
-        ok("tab by index landed on f1 sig", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_SIG)));
+        ok("tab by index landed on f1 graphs", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_DPF)));
         ui().act("theme:clock");
         draw(null);
         ok("theme:clock", Theme.CLOCK.equals(core().model.s.theme));
@@ -458,20 +490,24 @@ public final class ThemeShot {
         core().model.s.autoShow = false;
         ui().draw(gx(), null);
 
-        // F1 자동: 한 화면이라 페이지가 바뀌지 않고 게이지 화면으로 돌아간다
+        // F1 자동: 게이지 ↔ 그래프 2페이지를 돈다(10초 뒤 5초마다)
         core().model.s.theme = Theme.F1;
         core().model.s.autoShow = true;
         setField(ui(), "tab", Theme.PAGE_F1_DRIVE);
         ui().draw(gx(), null);
         tabNow = String.valueOf(get(ui(), Ui.class, "tab"));
-        ok("auto f1 stays drive", String.valueOf(Theme.PAGE_F1_DRIVE).equals(tabNow));
+        ok("auto f1 starts at drive", String.valueOf(Theme.PAGE_F1_DRIVE).equals(tabNow));
         clockAdvance(5000);
         ui().draw(gx(), null);
         tabNow = String.valueOf(get(ui(), Ui.class, "tab"));
-        ok("auto f1 still drive", String.valueOf(Theme.PAGE_F1_DRIVE).equals(tabNow));
+        ok("auto f1 drive to graphs", String.valueOf(Theme.PAGE_F1_DPF).equals(tabNow));
+        clockAdvance(5000);
+        ui().draw(gx(), null);
+        tabNow = String.valueOf(get(ui(), Ui.class, "tab"));
+        ok("auto f1 graphs back to drive", String.valueOf(Theme.PAGE_F1_DRIVE).equals(tabNow));
         // 설정 화면에 있어도 자동이면 게이지로 돌아온다
         setField(ui(), "tab", Theme.PAGE_SIG);
-        clockAdvance(5000);
+        clockAdvance(20000);
         ui().draw(gx(), null);
         tabNow = String.valueOf(get(ui(), Ui.class, "tab"));
         ok("auto f1 from settings back to drive", String.valueOf(Theme.PAGE_F1_DRIVE).equals(tabNow));
@@ -485,6 +521,8 @@ public final class ThemeShot {
         core().model.s.theme = Theme.F1;
         ui().act("tab:" + Theme.PAGE_F1_DRIVE);
         draw("t_f1_none");
+        tap("tab:" + Theme.PAGE_F1_DPF);
+        draw("t_f1_p2_none");
         core().model.s.theme = Theme.CLOCK;
         ui().act("tab:" + Theme.PAGE_CLOCK);
         draw("t_clock_none");
@@ -514,6 +552,44 @@ public final class ThemeShot {
     }
 
     /** Ui.draw만 직접 부르면서 가짜 시계(Loop.now)를 진행한다(Core tick이 autoShow를 끄지 않게). */
+    /** 모델의 프레임을 지운다(시험용): 심은 값을 다음 시험으로 끌고 가지 않게. */
+    static void dropFrame(int can) {
+        try {
+            Object m = core().model;
+            Field f = m.getClass().getDeclaredField("frames");
+            f.setAccessible(true);
+            ((java.util.Map) f.get(m)).remove(Integer.valueOf(can));
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /** 모델의 프레임 값을 직접 넣는다(시험용): 차압(22E0F1)과 공기량(0110). */
+    static void putFrame(int can, byte[] d) {
+        core().model.frame(can, d, Loop.now);
+    }
+
+    /** 그린 글자 중에 이 글자가 정확히 같은 것이 있는지. */
+    static boolean hasText(String s) {
+        for (Canvas.T t : draw(null).texts) if (t.s.equals(s)) return true;
+        return false;
+    }
+
+    /** 점점 아래로 쌓인 같은 칸(같은 왼쪽·같은 폭)인지. 화면에 한 번씩만 나오는 제목 4개를 찾는다. */
+    static boolean col4(String a, String b, String c, String d) {
+        Canvas cv = draw(null);
+        Canvas.T[] t = new Canvas.T[4];
+        String[] names = {a, b, c, d};
+        for (Canvas.T x : cv.texts)
+            for (int i = 0; i < 4; i++) if (x.s.equals(names[i])) t[i] = x;
+        for (Canvas.T x : t) if (x == null) return false;
+        for (int i = 1; i < 4; i++) {
+            if (Math.abs(t[i].r.getMinX() - t[0].r.getMinX()) > 3) return false;
+            if (t[i].r.getMinY() <= t[i - 1].r.getMinY()) return false;
+        }
+        return true;
+    }
+
     static void clockAdvance(long ms) {
         try {
             Field f = Loop.class.getDeclaredField("now");
