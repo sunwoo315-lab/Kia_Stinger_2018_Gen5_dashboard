@@ -171,20 +171,22 @@ public final class ThemeShot {
         boolean f1d = shows("2026-") || shows("2027-") || shows("2028-");
         ok("f1 top has date", f1d);
         ok("f1 shows dpf and drive together", shows("DPF 잔량") && shows("SPEED") && shows("락업") && shows("차압") && shows("타이어") && shows("배터리"));
-        // ---- F1 2번 페이지: 왼쪽 위 F1을 누르면 넘어간다. GEAR 박스가 빠지고 그래프 4개가 한 열(세로)로 모이며 min/max 라벨이 없다
+        // ---- F1 2번 페이지(사용자 그림): 1번에서 맨 위 왼쪽 F1을 누르면 넘어간다.
+        //      GEAR 박스만 빼고, 가운데에 그래프 4개를 한 열로 세로로 모으고(min/max 라벨 없음),
+        //      왼쪽 위 RPM 원형·오른쪽 위 SPEED 원형은 그대로. 왼쪽 아래 타일 3개+DPF, 오른쪽 아래 주행정보+타이어.
         tap("tab:" + Theme.PAGE_F1_DPF);
         ok("f1 F1 button goes to page 2", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_DPF)));
         draw("t_f1_p2_go");
         ok("f1 page2 has no gear box", !shows("락업") && !shows("순간분사량") && !shows("cc/m") && !shows("ON") && !shows("OFF") && !shows("D5") && !shows("D4"));
+        ok("f1 page2 keeps gauges", shows("RPM") && shows("SPEED") && shows("×1000  ·  최대") && shows("km/h  ·  최대"));
         ok("f1 page2 graphs in one column", col4("BOOST", "공기량", "차압", "배터리"));
         ok("f1 page2 no min/max labels", !shows("+0.5") && !shows("15 V") && !hasText("−0.8"));
-        ok("f1 page2 keeps info both sides", shows("미션오일") && shows("냉각수") && shows("흡기온/외기온") && shows("DPF 잔량")
-            && shows("타이어") && shows("엔진 부하") && shows("주행거리") && shows("평균연비") && shows("소모연료량"));
+        ok("f1 page2 left column", shows("미션오일") && shows("냉각수") && shows("흡기온/외기온") && shows("DPF 잔량") && shows("재생 후 주행") && shows("DPF 황"));
+        ok("f1 page2 right column", shows("주행거리") && shows("평균연비") && shows("주행시간") && shows("소모연료량") && shows("타이어") && shows("psi / °C"));
         ok("f1 page2 has F1 button back", ui().has("tab:" + Theme.PAGE_F1_DRIVE) && !ui().has("tab:" + Theme.PAGE_F1_DPF) && !ui().has("tab:" + Theme.PAGE_SIG));
         tap("tab:" + Theme.PAGE_F1_DRIVE);
         ok("f1 page2 F1 button back to gauge", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_DRIVE)));
         // 2번 페이지 그래프도 1번과 같은 표본으로 갱신된다(값 표시가 있으면 그래프가 그려진 것).
-        // 차압·공기량 프레임을 심은 뒤 바로 2번 페이지를 그려 확인하고, 1번 페이지 시험 전에 원래 상태로 되돌린다.
         state("on 62 1850 130 48210 0 48");
         run(2000);
         byte[] dpf = new byte[40];

@@ -918,66 +918,93 @@ final class Ui {
     }
 
     /**
-     * F1 2번 페이지: 1번 페이지에서 GEAR 박스를 빼고, 그래프 4개(BOOST·공기량·차압·배터리)를 가운데 한 열로 세로로 모은다.
-     * 그래프의 min/max 라벨을 빼고 그 자리까지 그래프를 키운다. 왼쪽에 RPM·속도·미션오일·냉각수·흡기/외기,
-     * 오른쪽에 DPF·타이어·엔진 부하·주행정보/평균연비/소모연료량을 놓는다. 맨 위 왼쪽 F1 전환 버튼은 1번 페이지가 그린다.
+     * F1 2번 페이지(사용자 그림 그대로): 1번 페이지에서 GEAR 박스만 빼고 나머지 배치는 그대로 둔다.
+     * - 왼쪽 위: RPM 원형 게이지(가변 눈금) 그대로, 가운데: BOOST → 공기량 → 차압 → 배터리 그래프 4개를 한 열로 세로로
+     *   (GEAR 박스 자리부터 시작해 아래로 차례로, min/max 라벨 없이 그 자리까지 그래프를 키운다).
+     * - 오른쪽 위: SPEED 원형 게이지 그대로.
+     * - 왼쪽 아래: 미션오일 · 냉각수 · 흡기온/외기온(작은 타일 3개) + 그 아래 DPF 잔량/온도/재생 후 주행/DPF 황 카드.
+     * - 오른쪽 아래: 주행정보(주행거리/평균연비/주행시간/소모연료량) + 타이어 공기압·온도 2×2.
+     * 맨 위 왼쪽 F1 버튼(1번 ↔ 2번)과 오른쪽 위 설정 버튼은 f1Top 이 그린다.
      */
     private void f1Graphs() {
         f1Top("F1", f1ClockText());
         long now = SystemClock.elapsedRealtime();
+        double rv = m.shown("rpm"), sv = m.shown("spd"), bv = m.shown("boost");
+        long sdt = f1ScaleAt <= 0 ? 250 : Math.max(30, Math.min(1000, now - f1ScaleAt));
+        f1ScaleAt = now;
+        float rpmMaxF = f1Rpm.shown(rv, now, sdt);
+        float spdMaxF = f1Spd.shown(sv, now, sdt);
+        float rpm = Double.isNaN(rv) ? 0 : (float) rv, spd = Double.isNaN(sv) ? 0 : (float) sv;
         f1Samples(now);
-        double bv = m.shown("boost");
-        // 왼쪽: RPM·SPEED 값 + 스탯 타일
-        g.rect(16, 54, 236, 56, 10, F1_PANEL);
-        g.frame(16, 54, 236, 56, 10, F1_EDGE);
-        g.text("RPM", 30, 74, 12, F1_DIM, true, Gx.LEFT, 40);
-        g.val(m.text("rpm"), "×1000", 240, 104, 26, 11, F1_INK, Gx.RIGHT, 120);
-        g.val(m.text("spd"), "km/h", 30, 102, 18, 11, F1_DIM, Gx.LEFT, 130);
-        f1Tile(16, 118, 236, 72, "미션오일", m.text("atf"), "°C", F1_CYAN);
-        f1Tile(16, 196, 236, 72, "냉각수", m.text("cool"), "°C", coolCol());
-        f1TileIO(16, 274, 236, 72);
-        // 가운데 한 열: BOOST → 공기량 → 차압 → 배터리 (min/max 라벨 없음 → 그래프가 커진다)
-        float gx = 260, gw = 280, gh = 71f;
+        // 왼쪽 타코미터(1번 페이지 그대로)
+        g.rect(16, 54, 252, 192, 12, F1_PANEL);
+        g.frame(16, 54, 252, 192, 12, F1_EDGE);
+        f1ArcGauge(142, 154, 86, 72, "0", Fmt.num(f1Rpm.max / 1000.0), rpm / rpmMaxF, new int[]{F1_CYAN, F1_AMBER, F1_RED});
+        g.text("RPM", 142, 118, 16, F1_DIM, true, Gx.CENTER, 160);
+        g.val(m.text("rpm"), "rpm", 142, 188, 40, 16, F1_INK, Gx.CENTER, 150);
+        g.text("×1000  ·  최대 " + Fmt.num(f1Rpm.max / 1000.0), 142, 212, 12, F1_DIM, false, Gx.CENTER, 170);
+        // 가운데 한 열: GEAR 박스가 있던 자리부터 BOOST → 공기량 → 차압 → 배터리 (min/max 라벨 없음 → 그래프가 커진다)
+        float gx = 276, gw = 248, gh = 71f;
         f1BoostGraph(gx, 54, gw, gh, bv, false);
-        f1MafGraph(gx, 131, gw, gh, false);
-        f1DpGraphBox(gx, 208, gw, gh, false);
-        f1BatGraphBox(gx, 285, gw, gh + 6, false);
-        // 오른쪽: 주행권 3분할 대신 DPF·타이어·엔진 부하·주행정보를 세로로 쌓는다
-        g.rect(548, 54, 236, 97, 12, F1_PANEL);
-        g.frame(548, 54, 236, 97, 12, F1_EDGE);
-        g.text("DPF 잔량", 602, 72, 11, F1_DIM, false, Gx.CENTER, 104);
-        g.val(m.text("soot"), "g", 602, 94, 18, 11, sootCol(), Gx.CENTER, 104);
-        g.text("온도", 730, 72, 11, F1_DIM, false, Gx.CENTER, 104);
-        g.val(m.text("dt"), "°C", 730, 94, 18, 11, F1_INK, Gx.CENTER, 104);
-        g.text("재생 후 주행", 602, 118, 11, F1_DIM, false, Gx.CENTER, 104);
-        g.val(m.text("km"), "km", 602, 140, 18, 11, F1_GREEN, Gx.CENTER, 104);
-        g.text("DPF 황", 730, 118, 11, F1_DIM, false, Gx.CENTER, 104);
-        g.val(m.text("sulfur"), "mg", 730, 140, 18, 11, F1_DIM, Gx.CENTER, 104);
-        // 타이어 공기압·온도 2×2
-        g.rect(548, 159, 236, 72, 12, F1_PANEL);
-        g.frame(548, 159, 236, 72, 12, F1_EDGE);
-        g.text("타이어", 560, 176, 12, F1_DIM, true, Gx.LEFT, 50);
-        g.text("psi / °C", 770, 176, 10, F1_DIM, false, Gx.RIGHT, 48);
-        float[] tpx = {560, 676, 560, 676};
-        float[] tpy = {204, 204, 224, 224};
+        f1MafGraph(gx, 130, gw, gh, false);
+        f1DpGraphBox(gx, 206, gw, gh, false);
+        f1BatGraphBox(gx, 282, gw, 79, false);
+        // 오른쪽 속도 게이지(1번 페이지 그대로)
+        g.rect(532, 54, 252, 192, 12, F1_PANEL);
+        g.frame(532, 54, 252, 192, 12, F1_EDGE);
+        f1ArcGauge(658, 154, 86, 72, "0", "" + f1Spd.max, spd / spdMaxF, new int[]{F1_CYAN, F1_AMBER, F1_RED});
+        g.text("SPEED", 658, 118, 16, F1_DIM, true, Gx.CENTER, 160);
+        g.val(m.text("spd"), "km/h", 658, 188, 44, 16, F1_INK, Gx.CENTER, 160);
+        g.text("km/h  ·  최대 " + f1Spd.max, 658, 212, 12, F1_DIM, false, Gx.CENTER, 180);
+        // 왼쪽 아래: 미션오일 · 냉각수 · 흡기온/외기온 (작은 타일 3개, 1번 페이지 타일 순서 그대로)
+        float tw = (252 - 12) / 3f;
+        f1SmallTile(16, 252, tw, 64, "미션오일", m.text("atf"), "°C", F1_CYAN);
+        f1SmallTile(16 + tw + 6, 252, tw, 64, "냉각수", m.text("cool"), "°C", coolCol());
+        f1SmallTile(16 + 2 * (tw + 6), 252, tw, 64, "흡기온/외기온", f1IoText(), "°C", F1_CYAN);
+        // 맨 아래 왼쪽: DPF 잔량 / 온도 / 재생 후 주행 / DPF 황 (1번 페이지 DPF 2×2 그대로)
+        g.rect(16, 322, 252, 97, 12, F1_PANEL);
+        g.frame(16, 322, 252, 97, 12, F1_EDGE);
+        g.text("DPF 잔량", 78, 338, 11, F1_DIM, false, Gx.CENTER, 108);
+        g.val(m.text("soot"), "g", 78, 360, 18, 11, sootCol(), Gx.CENTER, 108);
+        g.text("온도", 204, 338, 11, F1_DIM, false, Gx.CENTER, 108);
+        g.val(m.text("dt"), "°C", 204, 360, 18, 11, F1_INK, Gx.CENTER, 108);
+        g.text("재생 후 주행", 78, 384, 11, F1_DIM, false, Gx.CENTER, 108);
+        g.val(m.text("km"), "km", 78, 406, 18, 11, F1_GREEN, Gx.CENTER, 108);
+        g.text("DPF 황", 204, 384, 11, F1_DIM, false, Gx.CENTER, 108);
+        g.val(m.text("sulfur"), "mg", 204, 406, 18, 11, F1_DIM, Gx.CENTER, 108);
+        // 오른쪽 아래: 주행거리/평균연비/주행시간/소모연료량 2×2 (1번 페이지 주행정보 타일 배치) + 타이어 공기압·온도 2×2
+        g.rect(532, 252, 252, 64, 10, F1_PANEL);
+        g.frame(532, 252, 252, 64, 10, F1_EDGE);
+        float rl = 548, rlm = 658, rr = 666, rrm = 776;
+        f1TripRow(rl, 276, rlm - rl, "주행거리", m.text("dist"), "km");
+        f1TripRow(rr, 276, rrm - rr, "평균연비", m.text("eco"), "km/L");
+        f1TripRow(rl, 304, rlm - rl, "주행시간", m.text("time"), null);
+        f1TripRow(rr, 304, rrm - rr, "소모연료량", m.text("used"), "L");
+        g.rect(532, 322, 252, 97, 12, F1_PANEL);
+        g.frame(532, 322, 252, 97, 12, F1_EDGE);
+        g.text("타이어", 544, 340, 12, F1_DIM, true, Gx.LEFT, 50);
+        g.text("psi / °C", 770, 340, 10, F1_DIM, false, Gx.RIGHT, 48);
+        float[] tpx = {544, 664, 544, 664};
+        float[] tpy = {374, 374, 404, 404};
         for (int i = 0; i < 4; i++) {
             float pw = g.text(vtxt("tp" + i), tpx[i], tpy[i], 16, ink("tp" + i), true, Gx.LEFT, 30);
             String tt = m.text("tt" + i);
             g.text(tt == null ? Gx.NONE : tt + "°", tpx[i] + pw + 5, tpy[i], 11, F1_DIM, false, Gx.LEFT, 30);
         }
-        // 엔진 부하
-        g.rect(548, 239, 236, 56, 10, F1_PANEL);
-        g.frame(548, 239, 236, 56, 10, F1_EDGE);
-        g.text("엔진 부하", 560, 260, 12, F1_DIM, false, Gx.LEFT, 80);
-        g.val(m.text("load"), "%", 772, 281, 22, 12, F1_CYAN, Gx.RIGHT, 100);
-        // 주행정보 2×2: 주행거리 / 주행시간, 평균연비 / 소모연료량
-        g.rect(548, 303, 236, 82, 10, F1_PANEL);
-        g.frame(548, 303, 236, 82, 10, F1_EDGE);
-        float rl = 560, rlm = 640, rr = 674, rrm = 772;
-        f1TripRow(rl, 326, rlm - rl, "주행거리", m.text("dist"), "km");
-        f1TripRow(rr, 326, rrm - rr, "평균연비", m.text("eco"), "km/L");
-        f1TripRow(rl, 360, rlm - rl, "주행시간", m.text("time"), null);
-        f1TripRow(rr, 360, rrm - rr, "소모연료량", m.text("used"), "L");
+    }
+
+    /** 흡기온/외기온 값: "31 / 22" (없으면 "—"). */
+    private String f1IoText() {
+        String a = m.text("iat"), b = m.text("out");
+        return (a == null ? Gx.NONE : a) + " / " + (b == null ? Gx.NONE : b);
+    }
+
+    /** F1 2번 페이지 작은 타일: 라벨 왼쪽 위, 값·단위 왼쪽 아래(타일 3개). */
+    private void f1SmallTile(float x, float y, float w, float h, String label, String v, String unit, int col) {
+        g.rect(x, y, w, h, 10, F1_PANEL);
+        g.frame(x, y, w, h, 10, F1_EDGE);
+        g.text(label, x + 10, y + 24, 11, F1_DIM, false, Gx.LEFT, w - 16);
+        g.val(v, unit, x + 10, y + 53, 22, 12, col, Gx.LEFT, w - 16);
     }
 
     /** 공기량 그래프 카드: 최근 60초 막대, 세로 눈금은 보이는 최대값에 맞춰 40/80/120/200/400 g/s 중에서 고른다. */
