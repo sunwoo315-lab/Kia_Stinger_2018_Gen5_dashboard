@@ -846,18 +846,7 @@ final class Ui {
         g.val(m.text("rpm"), "rpm", 142, 188, 40, 16, F1_INK, Gx.CENTER, 150);
         g.text("×1000  ·  최대 " + Fmt.num(f1Rpm.max / 1000.0), 142, 212, 12, F1_DIM, false, Gx.CENTER, 170);
         // 가운데: GEAR 박스(위로) + 그 아래 BOOST 그래프
-        g.rect(276, 54, 248, 116, 12, F1_PANEL);
-        g.frame(276, 54, 248, 116, 12, F1_EDGE);
-        // GEAR 박스: 왼쪽에 기어 값(박스 안에 꽉 차게 크게), 오른쪽 위에 락업, 오른쪽 아래에 분사량
-        boolean hasGear = m.gear() != null;
-        g.text(hasGear ? m.gear() : Gx.NONE, 338, 144, hasGear ? 84 : 46, hasGear ? F1_RED : F1_DIM, true, Gx.CENTER, 120);
-        // 락업: 라벨 위 / ON·OFF 값 아래(크게)
-        boolean lockOn = m.shown("lock") > .5;
-        g.text("락업", 462, 80, 12, F1_DIM, false, Gx.CENTER, 116);
-        g.text(vtxt("lock"), 462, 108, 26, lockOn ? F1_GREEN : F1_DIM, true, Gx.CENTER, 116);
-        // 순간분사량은 라벨 위, 값(100 cc/m) 아래 2줄
-        g.text("순간분사량", 462, 130, 11, F1_DIM, false, Gx.CENTER, 116);
-        g.val(f1CcNum(), "cc/m", 462, 155, 16, 10, F1_INK, Gx.CENTER, 116);
+        f1GearBox();
         f1BoostGraph(276, 176, 248, 70, bv);
         // 오른쪽 속도 게이지
         g.rect(532, 54, 252, 192, 12, F1_PANEL);
@@ -880,6 +869,21 @@ final class Ui {
         }
         // 맨 아래 3분할: 왼쪽 DPF 정보, 가운데 타이어 공기압(타이어 배치대로), 오른쪽 배터리
         f1Bottom();
+    }
+
+    /** GEAR 박스(276,54,248×116): 왼쪽에 기어 값 크게, 오른쪽 위 락업, 오른쪽 아래 순간분사량(cc/m). 1번·2번 페이지 공용. */
+    private void f1GearBox() {
+        g.rect(276, 54, 248, 116, 12, F1_PANEL);
+        g.frame(276, 54, 248, 116, 12, F1_EDGE);
+        boolean hasGear = m.gear() != null;
+        g.text(hasGear ? m.gear() : Gx.NONE, 338, 144, hasGear ? 84 : 46, hasGear ? F1_RED : F1_DIM, true, Gx.CENTER, 120);
+        // 락업: 라벨 위 / ON·OFF 값 아래(크게)
+        boolean lockOn = m.shown("lock") > .5;
+        g.text("락업", 462, 80, 12, F1_DIM, false, Gx.CENTER, 116);
+        g.text(vtxt("lock"), 462, 108, 26, lockOn ? F1_GREEN : F1_DIM, true, Gx.CENTER, 116);
+        // 순간분사량은 라벨 위, 값(100 cc/m) 아래 2줄
+        g.text("순간분사량", 462, 130, 11, F1_DIM, false, Gx.CENTER, 116);
+        g.val(f1CcNum(), "cc/m", 462, 155, 16, 10, F1_INK, Gx.CENTER, 116);
     }
 
     /**
@@ -918,10 +922,11 @@ final class Ui {
     }
 
     /**
-     * F1 2번 페이지(사용자 그림 그대로): 1번 페이지에서 GEAR 박스만 빼고 나머지 배치는 그대로 둔다.
-     * - 왼쪽 위: RPM 원형 게이지(가변 눈금) 그대로, 가운데: BOOST → 공기량 → 차압 → 배터리 그래프 4개를 한 열로 세로로
-     *   (GEAR 박스 자리부터 시작해 아래로 차례로, min/max 라벨 없이 그 자리까지 그래프를 키운다).
-     * - 오른쪽 위: SPEED 원형 게이지 그대로.
+     * F1 2번 페이지(사용자 그림): 1번 페이지 배치 그대로 두고 가운데만 바꾼다.
+     * - 왼쪽 위: RPM 원형 게이지(가변 눈금) 그대로, 오른쪽 위: SPEED 원형 게이지 그대로.
+     * - 가운데: GEAR 박스(기어·락업·순간분사량, 1번 페이지와 같은 자리·같은 모양) 위 그대로, 그 아래로
+     *   BOOST → 공기량 → 차압 → 배터리 그래프 4개를 한 열로 세로로(1번 페이지에 있던 BOOST·공기량·차압·배터리 자리를 이어서,
+     *   min/max 라벨 없이 그 자리까지 그래프를 키운다). 그래프가 얇아진 자리에는 GEAR 박스가 그대로 남는다.
      * - 왼쪽 아래: 미션오일 · 냉각수 · 흡기온/외기온(작은 타일 3개) + 그 아래 DPF 잔량/온도/재생 후 주행/DPF 황 카드.
      * - 오른쪽 아래: 주행정보(주행거리/평균연비/주행시간/소모연료량) + 타이어 공기압·온도 2×2.
      * 맨 위 왼쪽 F1 버튼(1번 ↔ 2번)과 오른쪽 위 설정 버튼은 f1Top 이 그린다.
@@ -943,12 +948,14 @@ final class Ui {
         g.text("RPM", 142, 118, 16, F1_DIM, true, Gx.CENTER, 160);
         g.val(m.text("rpm"), "rpm", 142, 188, 40, 16, F1_INK, Gx.CENTER, 150);
         g.text("×1000  ·  최대 " + Fmt.num(f1Rpm.max / 1000.0), 142, 212, 12, F1_DIM, false, Gx.CENTER, 170);
-        // 가운데 한 열: GEAR 박스가 있던 자리부터 BOOST → 공기량 → 차압 → 배터리 (min/max 라벨 없음 → 그래프가 커진다)
-        float gx = 276, gw = 248, gh = 71f;
-        f1BoostGraph(gx, 54, gw, gh, bv, false);
-        f1MafGraph(gx, 130, gw, gh, false);
-        f1DpGraphBox(gx, 206, gw, gh, false);
-        f1BatGraphBox(gx, 282, gw, 79, false);
+        // 가운데 위: GEAR 박스(1번 페이지 그대로 — 기어·락업·순간분사량)
+        f1GearBox();
+        // 가운데 한 열: GEAR 박스 아래로 BOOST → 공기량 → 차압 → 배터리 (min/max 라벨 없음 → 그래프가 커진다)
+        float gx = 276, gw = 248;
+        f1BoostGraph(gx, 176, gw, 49, bv, false);
+        f1MafGraph(gx, 230, gw, 49, false);
+        f1DpGraphBox(gx, 284, gw, 49, false);
+        f1BatGraphBox(gx, 338, gw, 36, false);
         // 오른쪽 속도 게이지(1번 페이지 그대로)
         g.rect(532, 54, 252, 192, 12, F1_PANEL);
         g.frame(532, 54, 252, 192, 12, F1_EDGE);
@@ -1018,9 +1025,9 @@ final class Ui {
     private void f1MafGraph(float x, float y, float w, float h, boolean ticks) {
         g.rect(x, y, w, h, 10, F1_PANEL);
         g.frame(x, y, w, h, 10, F1_EDGE);
-        g.text("공기량", x + 12, y + 18, 12, F1_DIM, true, Gx.LEFT, 60);
-        g.val(m.text("maf"), "g/s", x + w - 10, y + 19, 16, 10, F1_CYAN, Gx.RIGHT, 74);
-        float gx0 = x + 12, gw = w - 24, gy0 = y + 24, gh = ticks ? h - 42 : h - 30;
+        g.text("공기량", x + 12, y + 17, 12, F1_DIM, true, Gx.LEFT, 60);
+        g.val(m.text("maf"), "g/s", x + w - 10, y + 18, 15, 10, F1_CYAN, Gx.RIGHT, 74);
+        float gx0 = x + 12, gw = w - 24, gy0 = y + 22, gh = ticks ? h - 40 : h - 25;
         g.rect(gx0, gy0, gw, gh, 4, F1_TRACK);
         int n = f1MafN;
         float mx = Float.NaN;
@@ -1058,9 +1065,9 @@ final class Ui {
         g.frame(x, y, w, h, 12, F1_EDGE);
         double v = m.shown("dp");
         int col = Double.isNaN(v) ? F1_DIM : v >= 50 ? F1_RED : v >= 25 ? F1_AMBER : F1_CYAN;
-        g.text("차압", x + 12, y + 22, 12, F1_DIM, true, Gx.LEFT, 60);
-        g.val(m.text("dp"), "hPa", x + w - 12, y + 24, 16, 11, col, Gx.RIGHT, 110);
-        float gx0 = x + 12, gw = w - 24, gy0 = y + 32, gh = ticks ? h - 56 : h - 44;
+        g.text("차압", x + 12, y + 19, 12, F1_DIM, true, Gx.LEFT, 60);
+        g.val(m.text("dp"), "hPa", x + w - 12, y + 20, 15, 10, col, Gx.RIGHT, 110);
+        float gx0 = x + 12, gw = w - 24, gy0 = y + 25, gh = ticks ? h - 49 : h - 28;
         g.rect(gx0, gy0, gw, gh, 4, F1_TRACK);
         float hi = f1Dp.max;
         int n = f1DpN;
@@ -1094,10 +1101,10 @@ final class Ui {
     private void f1BatGraphBox(float x, float y, float w, float h, boolean ticks) {
         g.rect(x, y, w, h, 12, F1_PANEL);
         g.frame(x, y, w, h, 12, F1_EDGE);
-        g.text("배터리", x + 12, y + 22, 12, F1_DIM, true, Gx.LEFT, 54);
-        g.val(m.text("bv"), "V", x + w - 112, y + 23, 15, 10, F1_CYAN, Gx.RIGHT, 60);
-        g.val(m.text("ba"), "A", x + w - 12, y + 23, 15, 10, F1_AMBER, Gx.RIGHT, 60);
-        float gx0 = x + 12, gw = w - 24, gy0 = y + 31, gh = ticks ? h - 50 : h - 42;
+        g.text("배터리", x + 12, y + 19, 12, F1_DIM, true, Gx.LEFT, 54);
+        g.val(m.text("bv"), "V", x + w - 112, y + 20, 15, 10, F1_CYAN, Gx.RIGHT, 60);
+        g.val(m.text("ba"), "A", x + w - 12, y + 20, 15, 10, F1_AMBER, Gx.RIGHT, 60);
+        float gx0 = x + 12, gw = w - 24, gy0 = y + 26, gh = ticks ? h - 45 : h - 29;
         g.rect(gx0, gy0, gw, gh, 4, F1_TRACK);
         int n = f1BatN;
         if (n <= 0) return;
@@ -1225,9 +1232,9 @@ final class Ui {
                          float[] hist, int n, int head, float lo, float hi, boolean signed, int mode, boolean ticks) {
         g.rect(x, y, w, h, 12, F1_PANEL);
         g.frame(x, y, w, h, 12, F1_EDGE);
-        g.text(title, x + 14, y + 20, 12, F1_DIM, true, Gx.LEFT, 70);
-        g.val(value, unit, x + w - 12, y + 22, 19, 11, valCol, Gx.RIGHT, 150);
-        float gx0 = x + 14, gw = w - 28, gy0 = y + 27, gh = ticks ? h - 44 : h - 37;
+        g.text(title, x + 14, y + (ticks ? 20 : 15), 12, F1_DIM, true, Gx.LEFT, 70);
+        g.val(value, unit, x + w - 12, y + (ticks ? 22 : 17), ticks ? 19 : 15, ticks ? 11 : 10, valCol, Gx.RIGHT, 150);
+        float gx0 = x + 14, gw = w - 28, gy0 = y + (ticks ? 27 : 21), gh = ticks ? h - 44 : h - 24;
         g.rect(gx0, gy0, gw, gh, 5, F1_TRACK);
         float baseY = signed ? gy0 + gh * (1 - (0 - lo) / (hi - lo)) : gy0 + gh;
         if (signed) g.rect(gx0, baseY - .5f, gw, 1, 0, F1_DIM);

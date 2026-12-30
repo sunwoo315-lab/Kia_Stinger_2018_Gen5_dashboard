@@ -701,7 +701,8 @@ F1 테마를 2페이지로 나눴습니다. 1번 페이지는 지금 F1 화면 �
 
 - `core/Theme.java`: `PAGES[F1] = {PAGE_F1_DRIVE, PAGE_F1_DPF, PAGE_SIG}`(탭 `게이지`·`그래프`·`설정`), 자동 화면은 게이지 ↔ 그래프 2페이지 순환.
 - `Ui.f1Top`: 맨 위 왼쪽 `F1`을 버튼으로(`24,6,64×36`) — 1번에서 누르면 2번(`tab:PAGE_F1_DPF`), 2번에서 누르면 1번(`tab:PAGE_F1_DRIVE`).
-- `Ui.f1Graphs`: 2번 페이지 렌더러 — 1번에서 GEAR 박스만 빼고, 가운데 한 열 그래프 4개(`ticks=false`로 min/max 라벨 제거), 왼쪽 위 RPM 원형·오른쪽 위 SPEED 원형은 그대로. 왼쪽 아래 미션오일·냉각수·흡기온/외기온 타일 + DPF 2×2, 오른쪽 아래 주행정보 2×2 + 타이어 2×2.
+- `Ui.f1Graphs`: 2번 페이지 렌더러 — 1번 배치 그대로, 가운데 GEAR 박스(`f1GearBox` 공용) 위 그대로 두고 그 아래로 그래프 4개(`ticks=false`로 min/max 라벨 제거). 왼쪽 위 RPM 원형·오른쪽 위 SPEED 원형 그대로, 왼쪽 아래 미션오일·냉각수·흡기온/외기온 타일 + DPF 2×2, 오른쪽 아래 주행정보 2×2 + 타이어 2×2.
+- 그래프 카드(2번 페이지): min/max 라벨 자리까지 그래프를 키워 카드 아래 빈칸이 남지 않게 함(위 21 + 그래프 + 아래 3).
 - `Ui.f1Samples`: 그래프 표본·눈금 갱신을 1번·2번 페이지 공용으로 묶음.
 - `Ui.f1TabKeys`: 2번 페이지(그래프)에서는 오른쪽 위 설정 버튼을 그리지 않음(1번 페이지의 설정 버튼으로 신호 확인으로 감).
 - 시험: CoreTest **1249 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**, ThemeShot **171 checks, 0 failed, 0 layout problems**.
