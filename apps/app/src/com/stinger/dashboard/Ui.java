@@ -1175,6 +1175,7 @@ final class Ui {
     /**
      * 드라이브 모드 이름(스팅어 기준, 0x84FA 상위 니블): 1 COMFORT, 2 ECO, 3 SPORT, 4 CUSTOM, 5 SMART.
      * 1~5가 아닌 값(0·15 등)이 들어오면 직전 유효값을 유지한다. 한 번도 유효값을 못 받았으면 —.
+     * 칩에는 모드 이름만 쓴다("드라이브 " 접두어 없음).
      */
     private int f1DriveCode = -1;
 
@@ -1193,7 +1194,7 @@ final class Ui {
             case 5: n = "SMART"; break;
             default: n = Gx.NONE; break;
         }
-        return "드라이브 " + n;
+        return n;
     }
 
     /** F1 상단 날짜·요일: 2026-12-30 (수). */

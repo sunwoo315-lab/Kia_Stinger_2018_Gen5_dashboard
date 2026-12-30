@@ -710,10 +710,11 @@ Veloster N 대시보드(`reikop/veloster-n-dashboard`)의 `05-performance`·`01-
 - **맨 위 왼쪽 `F1` 버튼 (`Ui.f1Top`)**: 누를 수 있는 버튼(`hit 24,6,64×36`). 1번에서 누르면 **2번(그래프)**, 2번에서 누르면 **1번(게이지)**.
 - **그래프 눈금(1번·2번 페이지 모두 라벨 없음)**: `f1Graph`/`f1BoostGraph`/`f1MafGraph`/`f1DpGraphBox`/`f1BatGraphBox`의 기본이 `ticks=false` — 1번 페이지 그래프(부스트·공기량·차압·배터리)도 min/max 라벨(`+0.5`, `−0.8`, `40`, `60`, `10`, `15 V` 등)을 빼고 그 자리까지 그래프를 키운다. 그래프 눈금 자체(가변 max)는 그대로다.
 - **표본·눈금 갱신 공용화**: `f1Drive`와 `f1Graphs`가 모두 `f1Samples(now)`(부스트·차압·배터리·공기량 표본, 부스트·차압 눈금)와 `f1Rpm`/`f1Spd` 눈금을 갱신한다(페이지를 오가도 그래프가 이어진다).
+- **드라이브 모드 칩**: `드라이브 SMART` → **`SMART`** — 접두어 `드라이브` 를 모든 모드(COMFORT·ECO·SPORT·CUSTOM·SMART)에서 삭제하고 모드 이름만 표시한다(`Ui.f1DriveLabel`). 값이 없으면 `—`. 1번·2번 페이지 공통.
 - **설정 버튼**: F1 1번·2번 페이지 모두 오른쪽 위 `설정` (`tab:PAGE_SIG`) 버튼이 그대로 있다(2번 페이지에서도 오른쪽 위에 보인다). 설정 페이지의 `← 게이지` 는 1번 페이지로 돌아간다.
 - **시험**: CoreTest **1249 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**, ThemeShot **173 checks, 0 failed, 0 layout problems**.
   - ThemeShot 새 시험: `f1 F1 button goes to page 2`, `f1 page2 keeps gear box`, `f1 page2 keeps gauges`, `f1 page2 graphs in one column below gear`(`col4`+`gearAboveGraphs`+`graphGapEven`), `f1 page2 no min/max labels`, `f1 page2 left column`, `f1 page2 right column`, `f1 page2 has F1 button back`, `f1 page2 F1 button back to gauge`, `f1 page2 shows values`, `t_f1_p2_go`·`t_f1_p2_go2`·`t_f1_p2_none` 렌더, 자동 F1 `drive to graphs`/`graphs back to drive`.
-- **버전**: versionName 3.4.11 / versionCode 36 유지(같은 배포본 v3.4.11을 다시 빌드해 릴리스 에셋을 교체). APK **181,201 bytes**, SHA-256 `3B73F716EB4700C112035E0A1833953B2881FCE79F5522C3C16E42CFE2FC5E8B` (MD5 `BCCDD15ADE70BC7D7CF9D64C01D2AFCD`). 로컬 `dashboard.apk`, `E:\dashboard.apk`(이전 파일은 임시 `dashboard-f1p2-E-backup.apk`로 백업)와 GitHub release `v3.4.11` 에셋에 넣었다.
+- **버전**: versionName 3.4.11 / versionCode 36 유지(같은 배포본 v3.4.11을 다시 빌드해 릴리스 에셋을 교체). APK **181,201 bytes**, SHA-256 `2754B9D0D5A5E905542EEB48F0AF300FED377B0CE39135F096B32993BB48BCD4` (MD5 `D4C7E20CE068E182BD4920DFF1A52AB8`). 로컬 `dashboard.apk`, `E:\dashboard.apk`(이전 파일은 임시 `dashboard-f1p2-E-backup.apk`로 백업)와 GitHub release `v3.4.11` 에셋에 넣었다.
 
 ## 1. 무엇을 바꿨나 (요약)
 

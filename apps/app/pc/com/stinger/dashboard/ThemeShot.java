@@ -219,7 +219,7 @@ public final class ThemeShot {
         run(3000);
         ok("f1 lock text", shows("락업") && shows("ON"));
         ok("f1 cc/min text", shows("cc/m") && shows("순간분사량"));
-        ok("f1 drive mode chip", shows("드라이브 SMART"));
+        ok("f1 drive mode chip", shows("SMART") && !shows("드라이브"));
         // 스팅어 드라이브 모드 이름(0x84FA 상위 니블): 1 COMFORT, 2 ECO, 3 SPORT, 4 CUSTOM, 5 SMART
         String[] dn = {"", "COMFORT", "ECO", "SPORT", "CUSTOM", "SMART"};
         boolean allNames = true;
@@ -227,15 +227,15 @@ public final class ThemeShot {
             byte[] f = new byte[8];
             f[7] = (byte) (code << 4);
             core().model.frame(0x84FA, f, Loop.now);
-            if (!shows("드라이브 " + dn[code])) { allNames = false; System.out.println("DRIVE NAME FAIL code " + code); }
+            if (!hasText(dn[code]) || shows("드라이브")) { allNames = false; System.out.println("DRIVE NAME FAIL code " + code); }
         }
         ok("f1 drive mode names", allNames);
         // 1~5가 아닌 값(0, 15)이 들어오면 직전 유효값(SMART) 유지
         core().model.frame(0x84FA, new byte[] {0, 0, 0, 0, 0, 0, 1, 0x00}, Loop.now);
-        ok("f1 drive keeps previous on code 0", shows("드라이브 SMART"));
+        ok("f1 drive keeps previous on code 0", hasText("SMART") && !shows("드라이브"));
         core().model.frame(0x84FA, new byte[] {0, 0, 0, 0, 0, 0, 1, (byte) 0xF0}, Loop.now);
-        ok("f1 drive keeps previous on code 15", shows("드라이브 SMART"));
-        ok("f1 drive no numeric fallback", !shows("드라이브 15") && !shows("드라이브 0"));
+        ok("f1 drive keeps previous on code 15", hasText("SMART") && !shows("드라이브"));
+        ok("f1 drive no numeric fallback", !hasText("15") && !shows("드라이브"));
         core().model.frame(0x84FA, new byte[] {0, 0, 0, 0, 0, 0, 1, 0x50}, Loop.now);
         ok("f1 clock in top (HH:mm)", shows("SPEED") && shows("락업"));
         // 타일 순서: 미션오일 -> 냉각수 -> 흡기/외기 -> 공기량 -> 엔진 부하 (그려지는 글자 순서로 확인)
