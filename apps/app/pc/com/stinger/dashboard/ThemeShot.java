@@ -166,7 +166,7 @@ public final class ThemeShot {
         // F1은 탭바 없이 한 화면: 게이지+DPF가 같이 보이고, 설정 단추가 있다
         ok("f1 gauge page no tab bar", ui().has("tab:" + Theme.PAGE_SIG) && ui().has("tab:" + Theme.PAGE_F1_DPF)
             && !ui().has("tab:" + Theme.PAGE_ECO) && !ui().has("tab:" + Theme.PAGE_F1_DRIVE));
-        ok("f1 boost scale default +0.5", shows("+0.5"));
+        ok("f1 boost scale default +0.5", ((Ui.F1Scale) getField(ui(), "f1Boost")).max == 5 && !shows("+0.5"));
         // F1 상단 시각 옆에 년도·날짜·요일
         boolean f1d = shows("2026-") || shows("2027-") || shows("2028-");
         ok("f1 top has date", f1d);
@@ -345,12 +345,12 @@ public final class ThemeShot {
         float[] bh2 = (float[]) getField(ui(), "f1BoostHist");
         for (int i = 0; i < bh2.length; i++) bh2[i] = 0.3f;
         draw(null);
-        ok("f1 boost scale stays +0.5 at 0.3", shows("+0.5"));
-        for (int i = 0; i < bh2.length; i++) bh2[i] = 0.86f;
         Ui.F1Scale f1b = (Ui.F1Scale) getField(ui(), "f1Boost");
+        ok("f1 boost scale stays +0.5 at 0.3", f1b.max == 5 && !shows("+0.5"));
+        for (int i = 0; i < bh2.length; i++) bh2[i] = 0.86f;
         f1b.update(8.6, Loop.now);
         draw(null);
-        ok("f1 boost scale +0.9 at 0.86", shows("+0.9"));
+        ok("f1 boost scale +0.9 at 0.86", f1b.max == 9 && !shows("+0.9"));
         // 차압 그래프: 최근 30초 모양(0 -> 40 hPa)을 직접 채워 그려 본다
         float[] dh = (float[]) getField(ui(), "f1DpHist");
         for (int i = 0; i < dh.length; i++) dh[i] = i < 10 ? 0f : i < 20 ? 12f : i < 40 ? 28f : (float) (28 + (i - 40) * 0.7);

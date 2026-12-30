@@ -1025,7 +1025,7 @@ final class Ui {
     private static final float[] F1_MAF_SCALES = {40f, 80f, 120f, 200f, 400f};
 
     private void f1MafGraph(float x, float y, float w, float h) {
-        f1MafGraph(x, y, w, h, true);
+        f1MafGraph(x, y, w, h, false);
     }
 
     /** 공기량 그래프. ticks=false면 min/max 라벨을 빼고 그 자리까지 그래프를 키운다(F1 2번 페이지). */
@@ -1063,7 +1063,7 @@ final class Ui {
 
     /** 차압 그래프 카드: 0~가변 눈금(max 60→20 단위→300 hPa) 최근 60초, 바닥에서 위로. 12-30 오후 최대 171.8 hPa. */
     private void f1DpGraphBox(float x, float y, float w, float h) {
-        f1DpGraphBox(x, y, w, h, true);
+        f1DpGraphBox(x, y, w, h, false);
     }
 
     /** 차압 그래프. ticks=false면 min/max 라벨을 빼고 그 자리까지 그래프를 키운다(F1 2번 페이지). */
@@ -1101,7 +1101,7 @@ final class Ui {
      * 한 그래프에 두 선으로 겹쳐 그린다(최근 60초). 전류 눈금은 실측에 따라 바뀐다.
      */
     private void f1BatGraphBox(float x, float y, float w, float h) {
-        f1BatGraphBox(x, y, w, h, true);
+        f1BatGraphBox(x, y, w, h, false);
     }
 
     /** 배터리 그래프. ticks=false면 10/15 V 라벨을 빼고 그 자리까지 그래프를 키운다(F1 2번 페이지). */
@@ -1215,7 +1215,7 @@ final class Ui {
      * max는 평소 +0.5 bar, 넘으면 0.1 단위로 올라가고 1분 유지 뒤 역순으로 내려간다(`f1Boost`).
      */
     private void f1BoostGraph(float x, float y, float w, float h, double bv) {
-        f1BoostGraph(x, y, w, h, bv, true);
+        f1BoostGraph(x, y, w, h, bv, false);
     }
 
     private void f1BoostGraph(float x, float y, float w, float h, double bv, boolean ticks) {
@@ -1231,7 +1231,7 @@ final class Ui {
      */
     private void f1Graph(float x, float y, float w, float h, String title, String value, String unit, int valCol,
                          float[] hist, int n, int head, float lo, float hi, boolean signed, int mode) {
-        f1Graph(x, y, w, h, title, value, unit, valCol, hist, n, head, lo, hi, signed, mode, true);
+        f1Graph(x, y, w, h, title, value, unit, valCol, hist, n, head, lo, hi, signed, mode, false);
     }
 
     /** f1Graph 본체. ticks=false면 min/max 라벨을 빼고 그 자리까지 그래프를 키운다. */
