@@ -205,13 +205,15 @@ public final class ThemeShot {
         ok("f1 dyno no line style words", !shows("실선") && !shows("점선"));
         ok("f1 dyno page has rpm ticks 1000..4500", shows("1000") && shows("1500") && shows("3000") && shows("4500") && !shows("6000"));
         ok("f1 dyno no data yet shows dashes", shows("최대 마력 —") && shows("최대 토크 —"));
-        // 버킷: 2000 rpm/L3(고부하) 590 Nm 2번은 아직 안 보이고(<3), 3번째에 보인다. 3000 rpm/L2 450 Nm 3번.
+        // 버킷: 저·중부하(L2) 2000 rpm 590 Nm 2번은 아직 안 보이고(<3), 3번째에 보인다.
+        // 고부하(WOT, L3) 4000 rpm 353 Nm(약 201 PS) 1번은 바로 보인다(오늘 2단 가속·4000 rpm 변속).
         com.stinger.dashboard.core.Dyno dy = core().dyno;
-        for (int i = 0; i < 2; i++) dy.add(2000, 90, 590, Ui.f1Hp(590, 2000), 1000 + i * 2000, "D5");
+        for (int i = 0; i < 2; i++) dy.add(2000, 60, 590, Ui.f1Hp(590, 2000), 1000 + i * 2000, "D5");
         draw("t_f1_p3_dyno_lowhits");
-        ok("f1 dyno ignores <3 hits", shows("최대 마력 —") && shows("최대 토크 —"));
-        dy.add(2000, 90, 590, Ui.f1Hp(590, 2000), 5000, "D5");
+        ok("f1 dyno ignores <3 hits L1/L2", shows("최대 마력 —") && shows("최대 토크 —"));
+        dy.add(2000, 60, 590, Ui.f1Hp(590, 2000), 5000, "D5");
         for (int i = 0; i < 3; i++) dy.add(3000, 60, 450, Ui.f1Hp(450, 3000), 7000 + i * 2000, "D5");
+        dy.add(4000, 95, 353, Ui.f1Hp(353, 4000), 12000, "D5");
         // 부하 3종을 한 화면에: L3(빨강) 2500, L2(초록) 2000·2500, L1(파랑) 1500·2000·2500 rpm 을 각 3적중
         float[][] more = {
             {2500, 90, 500}, {2000, 60, 380}, {2500, 60, 420},
@@ -223,17 +225,18 @@ public final class ThemeShot {
             bandT += 6000;
         }
         draw("t_f1_p3_dyno_fill");
-        ok("f1 dyno max power", shows("최대 마력 192 PS @ 3000 rpm"));
+        ok("f1 dyno max power", shows("최대 마력 201 PS @ 4000 rpm"));
         ok("f1 dyno max torque", shows("최대 토크 590 Nm @ 2000 rpm"));
+        ok("f1 dyno wot 1 hit visible", dy.visible(30, 2) && !dy.visible(1, 0));
         ok("f1 hp formula", Math.abs(Ui.f1Hp(450, 3000) - 192.2f) < 0.2f);
         ok("f1 dyno buckets 36x3", dy.cells() == 108 && com.stinger.dashboard.core.Dyno.RPM_BANDS == 36 && com.stinger.dashboard.core.Dyno.LOAD_BANDS == 3);
-        ok("f1 dyno cell hits", dy.hits(10, 2) == 3 && dy.hits(20, 1) == 3 && dy.hits(15, 2) == 3 && dy.hits(5, 0) == 3 && dy.hits(10, 1) == 3 && dy.totalHits() == 24);
+        ok("f1 dyno cell hits", dy.hits(30, 2) == 1 && dy.hits(10, 1) == 6 && dy.hits(20, 1) == 3 && dy.hits(15, 2) == 3 && dy.hits(5, 0) == 3 && dy.totalHits() == 25);
         ok("f1 dyno load legend", hasText("부하량 :") && hasText("저") && hasText("중") && hasText("고") && !hasText("L1") && !hasText("L2") && !hasText("L3"));
         // 최대 마력은 왼쪽, 최대 토크는 오른쪽 정렬
         Canvas td = draw(null);
         Canvas.T mp = null, mt = null;
         for (Canvas.T t : td.texts) {
-            if (t.s.startsWith("최대 마력 192 PS")) mp = t;
+            if (t.s.startsWith("최대 마력 201 PS")) mp = t;
             if (t.s.startsWith("최대 토크 590 Nm")) mt = t;
         }
         ok("f1 dyno max power left, torque right", mp != null && mt != null && mp.r.getMinX() < 300 && mt.r.getMaxX() > 700);
@@ -241,7 +244,7 @@ public final class ThemeShot {
         ok("f1 dyno unit hit areas", ui().has("dyno:hp") && ui().has("dyno:kgf"));
         tap("dyno:hp");
         draw("t_f1_p3_dyno_hp");
-        ok("f1 dyno HP header/max", shows("마력 (HP)") && shows("최대 마력 190 HP @ 3000 rpm") && shows("토크 (Nm)"));
+        ok("f1 dyno HP header/max", shows("마력 (HP)") && shows("최대 마력 198 HP @ 4000 rpm") && shows("토크 (Nm)"));
         tap("dyno:hp");
         tap("dyno:kgf");
         draw("t_f1_p3_dyno_kgf");

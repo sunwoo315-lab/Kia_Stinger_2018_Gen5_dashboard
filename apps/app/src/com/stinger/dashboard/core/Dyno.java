@@ -13,8 +13,9 @@ public final class Dyno {
     public static final int RPM_BANDS = 36, LOAD_BANDS = 3, CELLS = RPM_BANDS * LOAD_BANDS;
     public static final int RPM_FIRST = 1000, RPM_STEP = 100, RPM_LAST = 4500;
     public static final int RPM_MIN = 950, RPM_MAX_EXCL = 4550;
-    public static final int MIN_HITS = 3;
-    /** 변속 직후 이 시간 안의 프레임은 적중에서 뺀다. */
+    /** 그래프에 그리는 최소 적중: 저·중부하(L1/L2)는 3회, 고부하(WOT, L3)는 1회. */
+    public static final int MIN_HITS = 3, MIN_HITS_WOT = 1;
+    /** 변속 직후 이 시간 안의 프레임은 적중에서 뺀다(저·중부하에만 적용). */
     public static final long SHIFT_HOLD_MS = 500;
     /** 직전 프레임 대비 엔진 부하 변화가 이만큼(%%p) 이상이면 과도기로 본다. */
     public static final double LOAD_JUMP = 40.0;
@@ -100,8 +101,10 @@ public final class Dyno {
         }
         double prevLoad = lastLoad;
         lastLoad = load;
-        if (FILTER_SHIFT && now < ignoreUntil) return false;
-        if (FILTER_LOAD_JUMP && !Double.isNaN(prevLoad) && Math.abs(load - prevLoad) >= LOAD_JUMP) return false;
+        // 고부하(WOT, L3) 프레임은 변속·팁인 순간에도 실제 가속 표본이라 필터를 걸지 않는다.
+        boolean wot = lb == LOAD_BANDS - 1;
+        if (!wot && FILTER_SHIFT && now < ignoreUntil) return false;
+        if (!wot && FILTER_LOAD_JUMP && !Double.isNaN(prevLoad) && Math.abs(load - prevLoad) >= LOAD_JUMP) return false;
         int idx = rpmIndex(rb) * LOAD_BANDS + lb;
         hits[idx]++;
         tqSum[idx] += torque; hpSum[idx] += hp;
@@ -112,6 +115,8 @@ public final class Dyno {
     }
 
     public int cells() { return CELLS; }
+    /** 그래프에 그릴지: 저·중부하(L1/L2)는 3회 이상, 고부하(WOT, L3)는 1회부터. */
+    public boolean visible(int ri, int lb) { return hits[ri * LOAD_BANDS + lb] >= (lb == LOAD_BANDS - 1 ? MIN_HITS_WOT : MIN_HITS); }
     /** 마지막으로 적중한 셀의 rpm 밴드 인덱스(-1이면 없음) · 부하 밴드 · 시각. */
     public int lastRpmIndex() { return lastRi; }
     public int lastLoadBand() { return lastLb; }

@@ -2621,6 +2621,7 @@ public class CoreTest {
         is("dyno last at", 5000L, d.lastAt());
         is("dyno ignored keeps last", false, d.add(2000, 60, 0, 40, 6000, "D5"));
         is("dyno last unchanged", 5000L, d.lastAt());
+        is("dyno visible L2 3 hits", true, d.visible(ri, lb));
 
         // 변속 직후 500ms 필터
         d.clear();
@@ -2631,14 +2632,24 @@ public class CoreTest {
         is("dyno at 500ms accepted", true, d.add(2000, 60, 400, 40, 12500, "D4"));
         is("dyno shift hits", 2L, d.hits(ri, lb));
 
-        // 부하 급변(>=40%p) 첫 프레임 필터: 30 -> 85 skipped, 86 accepted
+        // 부하 급변(>=40%p) 첫 프레임 필터(저·중부하): 30 -> 75 skipped, 76 accepted
         d.clear();
         is("dyno load start", true, d.add(2000, 30, 400, 40, 10000, null));
-        is("dyno load jump skipped", false, d.add(2000, 85, 400, 40, 12000, null));
-        is("dyno load after jump accepted", true, d.add(2000, 86, 400, 40, 14000, null));
+        is("dyno load jump skipped", false, d.add(2000, 75, 400, 40, 12000, null));
+        is("dyno load after jump accepted", true, d.add(2000, 76, 400, 40, 14000, null));
         is("dyno load jump L1", 1L, d.hits(ri, 0));
-        is("dyno load jump L3", 1L, d.hits(ri, 2));
+        is("dyno load jump L2", 1L, d.hits(ri, 1));
         is("dyno load jump total", 2L, d.totalHits());
+
+        // 고부하(WOT, L3)는 변속·팁인 급변 프레임도 버리지 않고, 1회부터 보인다
+        d.clear();
+        is("dyno wot start", true, d.add(2000, 30, 400, 40, 10000, "D5"));
+        is("dyno wot shift kept", true, d.add(3800, 90, 360, 195, 12000, "D4"));
+        is("dyno wot load jump kept", true, d.add(4000, 99, 350, 199, 14000, "D4"));
+        is("dyno wot hits", 3L, d.totalHits());
+        is("dyno visible L1 needs 3", false, d.visible(10, 0));
+        is("dyno visible L3 needs 1", true, d.visible(28, 2) && d.visible(30, 2));
+        is("dyno wot min hits constant", 1, Dyno.MIN_HITS_WOT);
 
         // CSV 왕복
         d.clear();

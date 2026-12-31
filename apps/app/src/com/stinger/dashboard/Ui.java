@@ -1142,7 +1142,7 @@ final class Ui {
 
     /**
      * F1 3번 페이지: 다이노그래프. x = 회전수 1000~4500 rpm(500 단위 눈금), 왼쪽 y = 마력(PS/HP), 오른쪽 y = 토크(Nm/kgf·m).
-     * 이번 달 누적 버킷(core.dyno, 36 rpm 밴드 × 3 부하 밴드) 중 hit_count >= Dyno.MIN_HITS(3)인 셀만 그린다.
+     * 이번 달 누적 버킷(core.dyno, 36 rpm 밴드 × 3 부하 밴드) 중 저·중부하는 hit>=3, 고부하(WOT)는 hit>=1인 셀만 그린다.
      * 부하 3종 색: L1 파랑 · L2 초록 · L3 빨강. 마력=실선, 토크=점선.
      * 위쪽 마력·토크 글자를 누르면 각각 PS↔HP, Nm↔kgf·m 로 바뀐다.
      */
@@ -1160,7 +1160,7 @@ final class Ui {
         for (int ri = 0; ri < Dyno.RPM_BANDS; ri++) {
             int rpm = Dyno.RPM_FIRST + ri * Dyno.RPM_STEP;
             for (int lb = 0; lb < Dyno.LOAD_BANDS; lb++) {
-                if (dy.hits(ri, lb) < Dyno.MIN_HITS) continue;
+                if (!dy.visible(ri, lb)) continue;
                 double tm = dy.torqueMax(ri, lb) * tFactor, pm = dy.hpMax(ri, lb) * pFactor;
                 if (Float.isNaN(maxT) || tm > maxT) { maxT = (float) tm; rpmT = rpm; maxTlb = lb; }
                 if (Float.isNaN(maxP) || pm > maxP) { maxP = (float) pm; rpmP = rpm; maxPlb = lb; }
@@ -1238,7 +1238,7 @@ final class Ui {
             boolean started = false;
             float prevX = 0, prevT = 0;
             for (int ri = 0; ri < Dyno.RPM_BANDS; ri++) {
-                if (dy.hits(ri, lb) < Dyno.MIN_HITS) continue;
+                if (!dy.visible(ri, lb)) continue;
                 float px = dynoX(px0, pw, Dyno.RPM_FIRST + ri * Dyno.RPM_STEP);
                 float yt = py1 - ph * Math.min(1f, Math.max(0f, (float) dy.torqueAvg(ri, lb) * tFactor / hiT));
                 float yp = py1 - ph * Math.min(1f, Math.max(0f, (float) dy.hpAvg(ri, lb) * pFactor / hiP));
@@ -1263,7 +1263,7 @@ final class Ui {
             if (hasSolid[lb]) g.path(solid[lb], 2.2f, col);
             if (hasDash[lb]) g.path(dashed[lb], 2.2f, col);
             for (int ri = 0; ri < Dyno.RPM_BANDS; ri++) {
-                if (dy.hits(ri, lb) < Dyno.MIN_HITS) continue;
+                if (!dy.visible(ri, lb)) continue;
                 float px = dynoX(px0, pw, Dyno.RPM_FIRST + ri * Dyno.RPM_STEP);
                 float yt = py1 - ph * Math.min(1f, Math.max(0f, (float) dy.torqueAvg(ri, lb) * tFactor / hiT));
                 float yp = py1 - ph * Math.min(1f, Math.max(0f, (float) dy.hpAvg(ri, lb) * pFactor / hiP));
@@ -1282,7 +1282,7 @@ final class Ui {
         }
         // 방금 들어온 실시간 셀(최근 6초, hit>=3)의 평균 점 둘레를 흰 고리로 0.5초마다 반짝인다.
         int lri = dy.lastRpmIndex(), llb = dy.lastLoadBand();
-        if (lri >= 0 && llb >= 0 && dy.hits(lri, llb) >= Dyno.MIN_HITS
+        if (lri >= 0 && llb >= 0 && dy.visible(lri, llb)
             && now - dy.lastAt() <= Dyno.LIVE_HOLD_MS && ((now / 500L) & 1L) == 0) {
             float px = dynoX(px0, pw, Dyno.RPM_FIRST + lri * Dyno.RPM_STEP);
             float yt = py1 - ph * Math.min(1f, Math.max(0f, (float) dy.torqueAvg(lri, llb) * tFactor / hiT));
