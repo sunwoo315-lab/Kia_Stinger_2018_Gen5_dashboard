@@ -702,6 +702,8 @@ final class Ui {
         F1_TRACK = 0xff1b2024;
     /** 엔진 부하 fill: 반투명 흰색(알파 0x55). */
     private static final int F1_LOAD_FILL = 0x55f4f2ee;
+    /** 다이노 부하 밴드 색: L1 파랑 · L2 초록 · L3 빨강. */
+    private static final int F1_DYNO_L1 = 0xff4da3ff, F1_DYNO_L2 = 0xff53d769, F1_DYNO_L3 = 0xffff453a;
 
     /** 그래프 눈금(max) 갱신 주기: 눈금이 바뀐 뒤 1분 유지하고, 줄어들 때는 역순으로 한 단계씩 내린다. */
     static final long F1_MAX_HOLD_MS = 60000;
@@ -1109,8 +1111,9 @@ final class Ui {
 
     /**
      * F1 3번 페이지: 다이노그래프. x = 회전수 1000~4500 rpm(500 단위 눈금), 왼쪽 y = 마력(PS), 오른쪽 y = 토크(Nm).
-     * 이번 달 누적 버킷(core.dyno, 36 rpm 밴드 × 3 부하 밴드) 중 hit_count >= Dyno.MIN_HITS(3)인 셀만 점·선으로 그린다.
-     * 점은 셀의 평균(토크·마력), 선은 rpm 밴드마다 보이는 셀을 적중 횟수로 가중평균한 값. 최대값·동그라미는 셀 최대값 기준.
+     * 이번 달 누적 버킷(core.dyno, 36 rpm 밴드 × 3 부하 밴드) 중 hit_count >= Dyno.MIN_HITS(3)인 셀만 그린다.
+     * 부하 3종을 색으로 구분해 동시에 그린다: L1 파랑 · L2 초록 · L3 빨강.
+     * 마력은 실선(왼쪽 PS), 토크는 점선(오른쪽 Nm)으로 구분한다. 점은 셀 평균, 최대값·동그라미는 셀 최대값.
      */
     private void f1Dyno() {
         f1Top("F1", f1ClockText());
@@ -1118,35 +1121,44 @@ final class Ui {
         f1Samples(now);
         Dyno dy = core.dyno;
         float maxP = Float.NaN, maxT = Float.NaN, rpmP = 0, rpmT = 0;
-        float[] aggT = new float[Dyno.RPM_BANDS], aggP = new float[Dyno.RPM_BANDS];
-        boolean[] has = new boolean[Dyno.RPM_BANDS];
-        double[] sumT = new double[Dyno.RPM_BANDS], sumP = new double[Dyno.RPM_BANDS];
-        long[] sumH = new long[Dyno.RPM_BANDS];
+        int maxPlb = 0, maxTlb = 0;
         for (int ri = 0; ri < Dyno.RPM_BANDS; ri++) {
             int rpm = Dyno.RPM_FIRST + ri * Dyno.RPM_STEP;
             for (int lb = 0; lb < Dyno.LOAD_BANDS; lb++) {
-                long h = dy.hits(ri, lb);
-                if (h < Dyno.MIN_HITS) continue;
-                double ta = dy.torqueAvg(ri, lb), tm = dy.torqueMax(ri, lb);
-                double pa = dy.hpAvg(ri, lb), pm = dy.hpMax(ri, lb);
-                sumT[ri] += ta * h; sumP[ri] += pa * h; sumH[ri] += h;
-                if (Float.isNaN(maxT) || tm > maxT) { maxT = (float) tm; rpmT = rpm; }
-                if (Float.isNaN(maxP) || pm > maxP) { maxP = (float) pm; rpmP = rpm; }
-            }
-            if (sumH[ri] > 0) {
-                has[ri] = true;
-                aggT[ri] = (float) (sumT[ri] / sumH[ri]);
-                aggP[ri] = (float) (sumP[ri] / sumH[ri]);
+                if (dy.hits(ri, lb) < Dyno.MIN_HITS) continue;
+                double tm = dy.torqueMax(ri, lb), pm = dy.hpMax(ri, lb);
+                if (Float.isNaN(maxT) || tm > maxT) { maxT = (float) tm; rpmT = rpm; maxTlb = lb; }
+                if (Float.isNaN(maxP) || pm > maxP) { maxP = (float) pm; rpmP = rpm; maxPlb = lb; }
             }
         }
         float hiT = f1NiceHi(maxT, 100f, 100f, 600f), hiP = f1NiceHi(maxP, 50f, 50f, 300f);
         float x = 16, y = 54, w = 768, h = 296;
         g.rect(x, y, w, h, 12, F1_PANEL);
         g.frame(x, y, w, h, 12, F1_EDGE);
-        g.text("마력 (PS)", x + 16, y + 22, 13, F1_CYAN, true, Gx.LEFT, 120);
+        // 왼쪽 위: 실선 스와치 = 마력(PS), 오른쪽 위: 점선 스와치 = 토크(Nm), 가운데: L1/L2/L3 색 + 달 누적
+        g.rect(x + 16, y + 16, 18, 2.5f, 1, F1_CYAN);
+        g.text("마력 (PS)", x + 40, y + 22, 13, F1_CYAN, true, Gx.LEFT, 100);
         String month = core.dynoLog.month();
-        g.text((month == null ? "" : month + " ") + "누적", x + w / 2, y + 22, 12, F1_DIM, false, Gx.CENTER, 160);
-        g.text("토크 (Nm)", x + w - 16, y + 22, 13, F1_AMBER, true, Gx.RIGHT, 120);
+        String tail = (month == null ? "" : month + " ") + "누적";
+        String[] loadNames = {"L1", "L2", "L3"};
+        float lw1 = g.width(loadNames[0], 11, true), lw2 = g.width(loadNames[1], 11, true), lw3 = g.width(loadNames[2], 11, true);
+        float items = 3 * 8 + 3 * 3 + lw1 + lw2 + lw3 + 2 * 9;
+        float tailW = g.width(tail, 12, false);
+        float cx0 = x + w / 2 - (items + 14 + tailW) / 2;
+        float[] lws = {lw1, lw2, lw3};
+        float cxp = cx0;
+        for (int lb = 0; lb < 3; lb++) {
+            g.rect(cxp, y + 14.5f, 8, 8, 2, f1DynoColor(lb));
+            g.text(loadNames[lb], cxp + 11, y + 22, 11, F1_INK, true, Gx.LEFT, 30);
+            cxp += 8 + 3 + lws[lb] + 9;
+        }
+        g.text(tail, cxp + 5, y + 22, 12, F1_DIM, false, Gx.LEFT, 120);
+        float rw = g.width("토크 (Nm)", 13, true);
+        float rtx = x + w - 16 - rw;
+        g.text("토크 (Nm)", rtx, y + 22, 13, F1_AMBER, true, Gx.LEFT, 100);
+        Path dsw = new Path();
+        f1DashSegment(dsw, rtx - 26, y + 17.2f, rtx - 8, y + 17.2f, 5f, 3f);
+        g.path(dsw, 2.2f, F1_AMBER);
         if (Float.isNaN(maxT)) {
             g.text("최대 마력 — · 최대 토크 —", x + 16, y + 48, 15, F1_DIM, false, Gx.LEFT, 420);
         } else {
@@ -1166,42 +1178,55 @@ final class Ui {
             g.text(Fmt.dec(hiP * i / 5f, 0), px0 - 6, yy + 4, 10, F1_CYAN, false, Gx.RIGHT, 44);
             g.text(Fmt.dec(hiT * i / 5f, 0), px1 + 6, yy + 4, 10, F1_AMBER, false, Gx.LEFT, 44);
         }
-        // 보이는 셀(적중 >= MIN_HITS)마다 점: 마력 시안·토크 노랑
-        for (int ri = 0; ri < Dyno.RPM_BANDS; ri++) {
-            float px = dynoX(px0, pw, Dyno.RPM_FIRST + ri * Dyno.RPM_STEP);
-            for (int lb = 0; lb < Dyno.LOAD_BANDS; lb++) {
+        // 부하 밴드별 선: 마력=실선, 토크=점선. 점은 그 밴드 색(파랑/초록/빨강).
+        Path[] solid = {new Path(), new Path(), new Path()};
+        Path[] dashed = {new Path(), new Path(), new Path()};
+        boolean[] hasSolid = new boolean[3], hasDash = new boolean[3];
+        for (int lb = 0; lb < Dyno.LOAD_BANDS; lb++) {
+            boolean started = false;
+            float prevX = 0, prevT = 0;
+            for (int ri = 0; ri < Dyno.RPM_BANDS; ri++) {
                 if (dy.hits(ri, lb) < Dyno.MIN_HITS) continue;
+                float px = dynoX(px0, pw, Dyno.RPM_FIRST + ri * Dyno.RPM_STEP);
                 float yt = py1 - ph * Math.min(1f, Math.max(0f, (float) dy.torqueAvg(ri, lb) / hiT));
                 float yp = py1 - ph * Math.min(1f, Math.max(0f, (float) dy.hpAvg(ri, lb) / hiP));
-                g.rect(px - 1.6f, yp - 1.6f, 3.2f, 3.2f, 0, F1_CYAN);
-                g.rect(px - 1.6f, yt - 1.6f, 3.2f, 3.2f, 0, F1_AMBER);
+                if (!started) {
+                    solid[lb].moveTo(px, yp);
+                    started = true;
+                    hasSolid[lb] = true;
+                } else {
+                    solid[lb].lineTo(px, yp);
+                    f1DashSegment(dashed[lb], prevX, prevT, px, yt, 8f, 5f);
+                    hasDash[lb] = true;
+                }
+                prevX = px; prevT = yt;
             }
         }
-        // rpm 밴드별 가중평균 선(보이는 셀이 있는 밴드만 이어 그린다)
-        Path pT = new Path(), pP = new Path();
-        boolean any = false;
-        for (int ri = 0; ri < Dyno.RPM_BANDS; ri++) {
-            if (!has[ri]) continue;
-            float px = dynoX(px0, pw, Dyno.RPM_FIRST + ri * Dyno.RPM_STEP);
-            float yt = py1 - ph * Math.min(1f, Math.max(0f, aggT[ri] / hiT));
-            float yp = py1 - ph * Math.min(1f, Math.max(0f, aggP[ri] / hiP));
-            if (!any) { pT.moveTo(px, yt); pP.moveTo(px, yp); any = true; }
-            else { pT.lineTo(px, yt); pP.lineTo(px, yp); }
+        for (int lb = 0; lb < Dyno.LOAD_BANDS; lb++) {
+            if (hasSolid[lb]) g.path(solid[lb], 4.2f, F1_BG);
+            if (hasDash[lb]) g.path(dashed[lb], 4.2f, F1_BG);
         }
-        if (any) {
-            g.path(pT, 4.2f, F1_BG);
-            g.path(pP, 4.2f, F1_BG);
-            g.path(pT, 2.2f, F1_AMBER);
-            g.path(pP, 2.2f, F1_CYAN);
+        for (int lb = 0; lb < Dyno.LOAD_BANDS; lb++) {
+            int col = f1DynoColor(lb);
+            if (hasSolid[lb]) g.path(solid[lb], 2.2f, col);
+            if (hasDash[lb]) g.path(dashed[lb], 2.2f, col);
+            for (int ri = 0; ri < Dyno.RPM_BANDS; ri++) {
+                if (dy.hits(ri, lb) < Dyno.MIN_HITS) continue;
+                float px = dynoX(px0, pw, Dyno.RPM_FIRST + ri * Dyno.RPM_STEP);
+                float yt = py1 - ph * Math.min(1f, Math.max(0f, (float) dy.torqueAvg(ri, lb) / hiT));
+                float yp = py1 - ph * Math.min(1f, Math.max(0f, (float) dy.hpAvg(ri, lb) / hiP));
+                g.rect(px - 1.8f, yp - 1.8f, 3.6f, 3.6f, 0, col);
+                g.rect(px - 1.8f, yt - 1.8f, 3.6f, 3.6f, 0, col);
+            }
         }
-        // 최대 마력·최대 토크 자리에 동그라미
+        // 최대 마력·최대 토크 자리에 그 셀의 부하 밴드 색으로 동그라미
         if (!Float.isNaN(maxT)) {
             float pxp = dynoX(px0, pw, rpmP);
             float pyp = py1 - ph * Math.min(1f, Math.max(0f, maxP / hiP));
-            f1DynoRing(pxp, pyp, F1_CYAN);
+            f1DynoRing(pxp, pyp, f1DynoColor(maxPlb));
             float pxt = dynoX(px0, pw, rpmT);
             float pyt = py1 - ph * Math.min(1f, Math.max(0f, maxT / hiT));
-            f1DynoRing(pxt, pyt, F1_AMBER);
+            f1DynoRing(pxt, pyt, f1DynoColor(maxTlb));
         }
         // 아래 한 줄 상태바: DYNOGRAPH + 엔진부하(빨강)·토크(노랑)·마력(시안) 색 사각형
         float by = 356, bh = 63;
@@ -1218,6 +1243,24 @@ final class Ui {
     /** 다이노 x 자리: 1000~4500 rpm을 그래프 폭에 선형 대응. */
     private static float dynoX(float px0, float pw, float rpm) {
         return px0 + pw * Math.min(1f, Math.max(0f, (rpm - Dyno.RPM_FIRST) / (float) (Dyno.RPM_LAST - Dyno.RPM_FIRST)));
+    }
+
+    /** 부하 밴드 색: L1 파랑 · L2 초록 · L3 빨강. */
+    private static int f1DynoColor(int lb) {
+        return lb == 0 ? F1_DYNO_L1 : lb == 1 ? F1_DYNO_L2 : F1_DYNO_L3;
+    }
+
+    /** 직선 (x0,y0)-(x1,y1)을 on/off 길이의 점선 조각으로 out(Path)에 add. */
+    private static void f1DashSegment(Path out, float x0, float y0, float x1, float y1, float on, float off) {
+        float dx = x1 - x0, dy = y1 - y0;
+        float len = (float) Math.sqrt(dx * dx + dy * dy);
+        if (len < 0.01f) return;
+        float ux = dx / len, uy = dy / len;
+        for (float t = 0; t < len; t += on + off) {
+            float e = Math.min(len, t + on);
+            out.moveTo(x0 + ux * t, y0 + uy * t);
+            out.lineTo(x0 + ux * e, y0 + uy * e);
+        }
     }
 
     /** 최대점 동그라미: 1px 테두리 두 겹으로 2px 고리. */

@@ -210,12 +210,23 @@ public final class ThemeShot {
         ok("f1 dyno ignores <3 hits", shows("최대 마력 — · 최대 토크 —"));
         dy.add(2000, 90, 590, Ui.f1Hp(590, 2000), 5000, "D5");
         for (int i = 0; i < 3; i++) dy.add(3000, 60, 450, Ui.f1Hp(450, 3000), 7000 + i * 2000, "D5");
+        // 부하 3종을 한 화면에: L3(빨강) 2500, L2(초록) 2000·2500, L1(파랑) 1500·2000·2500 rpm 을 각 3적중
+        float[][] more = {
+            {2500, 90, 500}, {2000, 60, 380}, {2500, 60, 420},
+            {1500, 30, 250}, {2000, 30, 280}, {2500, 30, 300}
+        };
+        long bandT = 13000;
+        for (float[] m : more) {
+            for (int i = 0; i < 3; i++) dy.add(m[0], m[1], m[2], Ui.f1Hp(m[2], m[0]), bandT, "D5");
+            bandT += 6000;
+        }
         draw("t_f1_p3_dyno_fill");
         ok("f1 dyno max power", shows("최대 마력 192 PS @ 3000 rpm"));
         ok("f1 dyno max torque", shows("최대 토크 590 Nm @ 2000 rpm"));
         ok("f1 hp formula", Math.abs(Ui.f1Hp(450, 3000) - 192.2f) < 0.2f);
         ok("f1 dyno buckets 36x3", dy.cells() == 108 && com.stinger.dashboard.core.Dyno.RPM_BANDS == 36 && com.stinger.dashboard.core.Dyno.LOAD_BANDS == 3);
-        ok("f1 dyno cell hits", dy.hits(10, 2) == 3 && dy.hits(20, 1) == 3 && dy.totalHits() == 6);
+        ok("f1 dyno cell hits", dy.hits(10, 2) == 3 && dy.hits(20, 1) == 3 && dy.hits(15, 2) == 3 && dy.hits(5, 0) == 3 && dy.hits(10, 1) == 3 && dy.totalHits() == 24);
+        ok("f1 dyno load legend", hasText("L1") && hasText("L2") && hasText("L3"));
         ok("f1 trace buffers small", Ui.F1_TR_N * 4 * 4 < 7000);
         // F1 버튼으로 다시 1번(게이지)로(3→1)
         tap("tab:" + Theme.PAGE_F1_DRIVE);
