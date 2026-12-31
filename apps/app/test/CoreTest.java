@@ -2616,9 +2616,15 @@ public class CoreTest {
         near("dyno hp avg", 44, d.hpAvg(ri, lb), 1e-6);
         near("dyno hp max", 48, d.hpMax(ri, lb), 1e-6);
         is("dyno total hits", 3L, d.totalHits());
+        is("dyno last cell rpm", 10, d.lastRpmIndex());
+        is("dyno last cell load", 1, d.lastLoadBand());
+        is("dyno last at", 5000L, d.lastAt());
+        is("dyno ignored keeps last", false, d.add(2000, 60, 0, 40, 6000, "D5"));
+        is("dyno last unchanged", 5000L, d.lastAt());
 
         // 변속 직후 500ms 필터
         d.clear();
+        is("dyno clear last", -1, d.lastRpmIndex());
         is("dyno gear start", true, d.add(2000, 60, 400, 40, 10000, "D5"));
         is("dyno gear change frame skipped", false, d.add(2000, 60, 400, 40, 12000, "D4"));
         is("dyno within 500ms skipped", false, d.add(2000, 60, 400, 40, 12499, "D4"));

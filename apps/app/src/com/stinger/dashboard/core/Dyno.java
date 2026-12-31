@@ -18,6 +18,8 @@ public final class Dyno {
     public static final long SHIFT_HOLD_MS = 500;
     /** 직전 프레임 대비 엔진 부하 변화가 이만큼(%%p) 이상이면 과도기로 본다. */
     public static final double LOAD_JUMP = 40.0;
+    /** 마지막으로 적중한 셀을 '실시간'으로 반짝 표시하는 시간. */
+    public static final long LIVE_HOLD_MS = 6000;
     /** 과도기 필터 스위치(상수로 분리). */
     public static boolean FILTER_SHIFT = true, FILTER_LOAD_JUMP = true;
     public static final String HEADER = "month,rpm_band,load_band,hit_count,torque_avg,torque_max,hp_avg,hp_max";
@@ -29,6 +31,8 @@ public final class Dyno {
     private String lastGear;
     private double lastLoad = Double.NaN;
     private long ignoreUntil = Long.MIN_VALUE;
+    private int lastRi = -1, lastLb = -1;
+    private long lastAt;
 
     public void clear() {
         for (int i = 0; i < CELLS; i++) {
@@ -39,6 +43,7 @@ public final class Dyno {
         lastGear = null;
         lastLoad = Double.NaN;
         ignoreUntil = Long.MIN_VALUE;
+        lastRi = -1; lastLb = -1; lastAt = 0;
     }
 
     /** RPM을 100 rpm 밴드 중심으로 반올림: 1950~2049 → 2000. 범위 밖은 -1. */
@@ -102,10 +107,15 @@ public final class Dyno {
         tqSum[idx] += torque; hpSum[idx] += hp;
         if (torque > tqMax[idx]) tqMax[idx] = (float) torque;
         if (hp > hpMax[idx]) hpMax[idx] = (float) hp;
+        lastRi = rpmIndex(rb); lastLb = lb; lastAt = now;
         return true;
     }
 
     public int cells() { return CELLS; }
+    /** 마지막으로 적중한 셀의 rpm 밴드 인덱스(-1이면 없음) · 부하 밴드 · 시각. */
+    public int lastRpmIndex() { return lastRi; }
+    public int lastLoadBand() { return lastLb; }
+    public long lastAt() { return lastAt; }
     public long hits(int ri, int lb) { return hits[ri * LOAD_BANDS + lb]; }
     public double torqueAvg(int ri, int lb) { long h = hits[ri * LOAD_BANDS + lb]; return h == 0 ? 0 : tqSum[ri * LOAD_BANDS + lb] / h; }
     public double torqueMax(int ri, int lb) { return tqMax[ri * LOAD_BANDS + lb]; }

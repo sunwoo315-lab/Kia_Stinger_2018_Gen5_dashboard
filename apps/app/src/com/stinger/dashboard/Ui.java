@@ -1132,12 +1132,12 @@ final class Ui {
             }
         }
         float hiT = f1NiceHi(maxT, 100f, 100f, 600f), hiP = f1NiceHi(maxP, 50f, 50f, 300f);
-        float x = 16, y = 54, w = 768, h = 296;
+        float x = 16, y = 54, w = 768, h = 362;
         g.rect(x, y, w, h, 12, F1_PANEL);
         g.frame(x, y, w, h, 12, F1_EDGE);
         // 왼쪽 위: 실선 스와치 = 마력(PS), 오른쪽 위: 점선 스와치 = 토크(Nm), 가운데: L1/L2/L3 색 + 달 누적
         g.rect(x + 16, y + 16, 18, 2.5f, 1, F1_CYAN);
-        g.text("마력 (PS)", x + 40, y + 22, 13, F1_CYAN, true, Gx.LEFT, 100);
+        g.text("실선 = 마력 (PS)", x + 40, y + 22, 13, F1_CYAN, true, Gx.LEFT, 140);
         String month = core.dynoLog.month();
         String tail = (month == null ? "" : month + " ") + "누적";
         String[] loadNames = {"L1", "L2", "L3"};
@@ -1153,20 +1153,24 @@ final class Ui {
             cxp += 8 + 3 + lws[lb] + 9;
         }
         g.text(tail, cxp + 5, y + 22, 12, F1_DIM, false, Gx.LEFT, 120);
-        float rw = g.width("토크 (Nm)", 13, true);
+        float rw = g.width("점선 = 토크 (Nm)", 13, true);
         float rtx = x + w - 16 - rw;
-        g.text("토크 (Nm)", rtx, y + 22, 13, F1_AMBER, true, Gx.LEFT, 100);
+        g.text("점선 = 토크 (Nm)", rtx, y + 22, 13, F1_AMBER, true, Gx.LEFT, 140);
         Path dsw = new Path();
         f1DashSegment(dsw, rtx - 26, y + 17.2f, rtx - 8, y + 17.2f, 5f, 3f);
         g.path(dsw, 2.2f, F1_AMBER);
         if (Float.isNaN(maxT)) {
-            g.text("최대 마력 — · 최대 토크 —", x + 16, y + 48, 15, F1_DIM, false, Gx.LEFT, 420);
+            g.text("최대 마력 — · 최대 토크 —", x + 16, y + 52, 15, F1_DIM, false, Gx.LEFT, 720);
         } else {
-            g.text("최대 마력 " + Fmt.dec(maxP, 0) + " PS @ " + Fmt.dec(rpmP, 0) + " rpm", x + 16, y + 48, 15, F1_CYAN, true, Gx.LEFT, 420);
-            g.text("최대 토크 " + Fmt.dec(maxT, 0) + " Nm @ " + Fmt.dec(rpmT, 0) + " rpm", x + 16, y + 68, 15, F1_AMBER, true, Gx.LEFT, 420);
+            // 최대 마력·최대 토크 한 줄
+            float lx = x + 16, ly = y + 52;
+            String sp = "최대 마력 " + Fmt.dec(maxP, 0) + " PS @ " + Fmt.dec(rpmP, 0) + " rpm";
+            float w1 = g.text(sp, lx, ly, 15, F1_CYAN, true, Gx.LEFT, 520);
+            float ws = g.text(" · ", lx + w1, ly, 15, F1_DIM, false, Gx.LEFT, 40);
+            g.text("최대 토크 " + Fmt.dec(maxT, 0) + " Nm @ " + Fmt.dec(rpmT, 0) + " rpm", lx + w1 + ws, ly, 15, F1_AMBER, true, Gx.LEFT, 520);
         }
-        // 그래프 영역: 왼쪽 마력 눈금 52, 오른쪽 토크 눈금 52, 위 최대값 두 줄 84, 아래 x축 28
-        float px0 = x + 52, pw = w - 104, py0 = y + 84, ph = h - 84 - 28;
+        // 그래프 영역: 왼쪽 마력 눈금 52, 오른쪽 토크 눈금 52, 위 최대값 한 줄 62, 아래 x축 28
+        float px0 = x + 52, pw = w - 104, py0 = y + 62, ph = h - 62 - 28;
         float py1 = py0 + ph, px1 = px0 + pw;
         g.rect(px0, py0, pw, ph, 4, F1_BG);
         for (int i = 1; i < 5; i++) g.rect(px0, py0 + ph * i / 5f, pw, 1, 0, F1_TRACK);
@@ -1228,16 +1232,16 @@ final class Ui {
             float pyt = py1 - ph * Math.min(1f, Math.max(0f, maxT / hiT));
             f1DynoRing(pxt, pyt, f1DynoColor(maxTlb));
         }
-        // 아래 한 줄 상태바: DYNOGRAPH + 엔진부하(빨강)·토크(노랑)·마력(시안) 색 사각형
-        float by = 356, bh = 63;
-        g.rect(16, by, 768, bh, 12, F1_PANEL);
-        g.frame(16, by, 768, bh, 12, F1_EDGE);
-        g.text("DYNOGRAPH", 32, by + 39, 19, F1_DIM, true, Gx.LEFT, 150);
-        double rp = m.shown("rpm"), tc = m.shown("ctq");
-        String hp = Double.isNaN(rp) || Double.isNaN(tc) ? null : Fmt.dec(f1Hp(tc, rp), 0);
-        f1DynoStat(290, by, F1_RED, "엔진 부하", m.text("load"), "%");
-        f1DynoStat(486, by, F1_AMBER, "토크", m.text("ctq"), "Nm");
-        f1DynoStat(678, by, F1_CYAN, "마력", hp, "PS");
+        // 방금 들어온 실시간 셀(최근 6초, hit>=3)의 평균 점 둘레를 흰 고리로 0.5초마다 반짝인다.
+        int lri = dy.lastRpmIndex(), llb = dy.lastLoadBand();
+        if (lri >= 0 && llb >= 0 && dy.hits(lri, llb) >= Dyno.MIN_HITS
+            && now - dy.lastAt() <= Dyno.LIVE_HOLD_MS && ((now / 500L) & 1L) == 0) {
+            float px = dynoX(px0, pw, Dyno.RPM_FIRST + lri * Dyno.RPM_STEP);
+            float yt = py1 - ph * Math.min(1f, Math.max(0f, (float) dy.torqueAvg(lri, llb) / hiT));
+            float yp = py1 - ph * Math.min(1f, Math.max(0f, (float) dy.hpAvg(lri, llb) / hiP));
+            f1DynoRing(px, yp, F1_INK);
+            f1DynoRing(px, yt, F1_INK);
+        }
     }
 
     /** 다이노 x 자리: 1000~4500 rpm을 그래프 폭에 선형 대응. */
@@ -1267,19 +1271,6 @@ final class Ui {
     private void f1DynoRing(float cx, float cy, int col) {
         g.frame(cx - 7, cy - 7, 14, 14, 7, col);
         g.frame(cx - 6, cy - 6, 12, 12, 6, col);
-    }
-
-    /** 다이노 아래 상태바 한 항목: 색 사각형 + 라벨 + 굵은 값 + 단위, cx 가운데 정렬. */
-    private void f1DynoStat(float cx, float by, int col, String label, String val, String unit) {
-        String v = val == null ? Gx.NONE : val;
-        float sw = 11, g1 = 6, g2 = 8, g3 = 4;
-        float lw = g.width(label, 13, false), vw = g.width(v, 25, true), uw = g.width(unit, 11, false);
-        float total = sw + g1 + lw + g2 + vw + g3 + uw;
-        float x = cx - total / 2f;
-        g.rect(x, by + 25, sw, sw, 2, col);
-        g.text(label, x + sw + g1, by + 37, 13, F1_DIM, false, Gx.LEFT, 120);
-        g.text(v, x + sw + g1 + lw + g2, by + 39, 25, F1_INK, true, Gx.LEFT, 100);
-        g.text(unit, x + sw + g1 + lw + g2 + vw + g3, by + 37, 11, F1_DIM, false, Gx.LEFT, 60);
     }
 
     /** 타이어 한 칸: 공기압(굵게) + 온도(작게)를 cx 가운데로 맞춰 그린다. */

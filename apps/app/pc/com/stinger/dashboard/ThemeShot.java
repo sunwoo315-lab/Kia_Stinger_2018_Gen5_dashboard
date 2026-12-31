@@ -200,7 +200,8 @@ public final class ThemeShot {
         ok("f1 F1 button goes to page 3 (dyno)", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_DYNO)));
         core().dyno.clear();
         draw("t_f1_p3_dyno");
-        ok("f1 dyno page has axes", shows("마력 (PS)") && shows("토크 (Nm)") && shows("누적") && shows("엔진 부하") && shows("DYNOGRAPH"));
+        ok("f1 dyno page has axes", shows("실선 = 마력 (PS)") && shows("점선 = 토크 (Nm)") && shows("누적"));
+        ok("f1 dyno no bottom bar", !shows("DYNOGRAPH") && !shows("엔진 부하"));
         ok("f1 dyno page has rpm ticks 1000..4500", shows("1000") && shows("1500") && shows("3000") && shows("4500") && !shows("6000"));
         ok("f1 dyno no data yet shows dashes", shows("최대 마력 — · 최대 토크 —"));
         // 버킷: 2000 rpm/L3(고부하) 590 Nm 2번은 아직 안 보이고(<3), 3번째에 보인다. 3000 rpm/L2 450 Nm 3번.
