@@ -275,18 +275,21 @@ public final class ThemeShot {
         ok("f1 drive no numeric fallback", !hasText("15") && !shows("드라이브"));
         core().model.frame(0x84FA, new byte[] {0, 0, 0, 0, 0, 0, 1, 0x50}, Loop.now);
         ok("f1 clock in top (HH:mm)", shows("SPEED") && shows("락업"));
-        // 타일 순서: 미션오일 -> 냉각수 -> 흡기/외기 -> 공기량 -> 엔진 부하 (그려지는 글자 순서로 확인)
+        // 타일 순서: 미션오일 -> 냉각수 -> 흡기/외기 (왼쪽 작은 타일 3개), 가운데 그래프 BOOST -> 공기량 -> 차압 -> 배터리
         Canvas tc = draw(null);
-        int iAtf = -1, iCool = -1, iIO = -1, iMaf = -1, iLoad = -1;
+        int iAtf = -1, iCool = -1, iIO = -1, iBoost = -1, iMaf = -1, iDp = -1, iBat = -1;
         for (int i = 0; i < tc.texts.size(); i++) {
             String ts = tc.texts.get(i).s;
             if (ts.equals("미션오일") && iAtf < 0) iAtf = i;
             if (ts.equals("냉각수") && iCool < 0) iCool = i;
             if (ts.equals("흡기온/외기온")) iIO = i;
+            if (ts.equals("BOOST")) iBoost = i;
             if (ts.equals("공기량")) iMaf = i;
-            if (ts.equals("엔진 부하")) iLoad = i;
+            if (ts.equals("차압")) iDp = i;
+            if (ts.equals("배터리")) iBat = i;
         }
-        ok("f1 tile order", iAtf >= 0 && iCool > iAtf && iIO > iCool && iMaf > iIO && iLoad > iMaf);
+        ok("f1 tile order", iAtf >= 0 && iCool > iAtf && iIO > iCool);
+        ok("f1 center graph order", iBoost >= 0 && iMaf > iBoost && iDp > iMaf && iBat > iDp);
         ok("f1 boost in center (BOOST card)", shows("BOOST"));
 
         // ---- F1 가변 눈금 규칙(단위 시험): RPM 3000부터 200, SPEED 100부터 20, BOOST 0.5부터 0.1, 갱신주기 1분
@@ -403,16 +406,16 @@ public final class ThemeShot {
         setField(ui(), "f1MafHead", 0);
         draw("t_f1_mafgraph");
         ok("f1 maf graph title", shows("공기량"));
-        // 엔진 부하 옆 주행거리/시간 2단 타일: 두 줄이 세로로, 엔진 부하 오른쪽에 있는지
+        // 주행거리/시간 2단 타일: 오른쪽(속도 게이지 아래)에 있고 두 줄이 세로로
         Canvas tt = draw(null);
-        Canvas.T cLoad = null, cDist = null, cTime = null;
+        Canvas.T cSpeed = null, cDist = null, cTime = null;
         for (Canvas.T t : tt.texts) {
-            if (t.s.equals("엔진 부하")) cLoad = t;
+            if (t.s.equals("SPEED")) cSpeed = t;
             if (t.s.equals("주행거리")) cDist = t;
             if (t.s.equals("주행시간")) cTime = t;
         }
-        ok("f1 trip tile next to engine load", cLoad != null && cDist != null && cTime != null
-            && cDist.r.getMinX() > cLoad.r.getMaxX() && cTime.r.getMinY() > cDist.r.getMinY());
+        ok("f1 trip tile under speed gauge", cSpeed != null && cDist != null && cTime != null
+            && cDist.r.getMinX() > 500 && cTime.r.getMinY() > cDist.r.getMinY());
         // 주행정보 왼쪽(주행거리/시간), 평균연비(위)/소모연료량(아래) 오른쪽
         Canvas.T cEco = null, cUsed = null;
         for (Canvas.T t : tt.texts) {
@@ -437,8 +440,9 @@ public final class ThemeShot {
             if (t.s.equals("앞왼") || t.s.equals("앞오른") || t.s.equals("뒤왼") || t.s.equals("뒤오른")) hasPosLabel = true;
         }
         ok("f1 bottom four blocks exist", cDpf != null && cDp != null && cTp != null && cBat != null);
-        ok("f1 bottom order dpf < dp < tire < battery", cDpf != null && cDp != null && cTp != null && cBat != null
-            && cDpf.r.getMinX() < cDp.r.getMinX() && cDp.r.getMinX() < cTp.r.getMinX() && cTp.r.getMinX() < cBat.r.getMinX());
+        ok("f1 bottom row dpf left, tire right", cDpf != null && cTp != null && cDpf.r.getMinX() < cTp.r.getMinX());
+        ok("f1 center column battery below dp", cDp != null && cBat != null && cTp != null
+            && cBat.r.getMinY() > cDp.r.getMinY() && cBat.r.getMinX() < cTp.r.getMinX());
         ok("f1 tire has no position labels", !hasPosLabel);
         // 타이어 값(공기압+온도)이 들어왔을 때 34 25° 형태로 보이는지: 22C00B TPMS 프레임(앞왼 34 psi/25°C)을 넣어 확인
         byte[] tpms = new byte[29];

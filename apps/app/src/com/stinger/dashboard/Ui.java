@@ -877,11 +877,17 @@ final class Ui {
         f1DynoSample(now);
     }
 
+    /**
+     * F1 1번 페이지: RPM·SPEED 원형 게이지 + GEAR·부스트·공기량·차압·배터리 + 주행·타이어·DPF.
+     * - 왼쪽 위: RPM 원형 게이지(가변 눈금), 오른쪽 위: SPEED 원형 게이지(가변 눈금).
+     * - 가운데: GEAR 박스(높이 90) 아래로 BOOST → 공기량 → 차압 → 배터리 그래프 4개를 같은 높이(62)로 쌓는다.
+     * - 왼쪽 아래: 미션오일 · 냉각수 · 흡기온/외기온 작은 타일 3개 + DPF 잔량/온도/재생 후 주행/DPF 황.
+     * - 오른쪽 아래: 주행거리/평균연비/주행시간/소모연료량 + 타이어 공기압·온도 2×2.
+     */
     private void f1Drive() {
         f1Top("F1", f1ClockText());
         long now = SystemClock.elapsedRealtime();
         double rv = m.shown("rpm"), sv = m.shown("spd"), bv = m.shown("boost");
-        // 바늘은 눈금에 맞춰 부드럽게 따라간다(눈금이 올라가고 1분 뒤 단계적으로 내려가도 뚝 끊기지 않는다)
         long sdt = f1ScaleAt <= 0 ? 250 : Math.max(30, Math.min(1000, now - f1ScaleAt));
         f1ScaleAt = now;
         float rpmMaxF = f1Rpm.shown(rv, now, sdt);
@@ -892,39 +898,73 @@ final class Ui {
         g.rect(16, 54, 252, 192, 12, F1_PANEL);
         g.frame(16, 54, 252, 192, 12, F1_EDGE);
         f1Gauge(142, "RPM", m.text("rpm"), "×1000", "0", Fmt.num(f1Rpm.max / 1000.0), rpm / rpmMaxF);
-        // 가운데: GEAR 박스(위로) + 그 아래 BOOST 그래프
+        // 가운데 위: GEAR 박스(높이 90) + 아래로 그래프 4개
         f1GearBox();
-        f1BoostGraph(276, 176, 248, 70, bv);
+        float gx = 276, gw = 248, gh = 62f;
+        f1BoostGraph(gx, 150, gw, gh, bv, false);
+        f1MafGraph(gx, 219, gw, gh, false);
+        f1DpGraphBox(gx, 288, gw, gh, false);
+        f1BatGraphBox(gx, 357, gw, gh, false);
         // 오른쪽 속도 게이지
         g.rect(532, 54, 252, 192, 12, F1_PANEL);
         g.frame(532, 54, 252, 192, 12, F1_EDGE);
         f1Gauge(658, "SPEED", m.text("spd"), "km/h", "0", "" + f1Spd.max, spd / spdMaxF);
-        // 아래: 스탯 타일 5개 + 마지막 넓은 타일(주행정보 왼쪽 / 평균연비·소모연료량 오른쪽 2단)
-        float tripW = 226f, tw = (768 - tripW - 30) / 5f;
-        for (int i = 0; i < 6; i++) {
-            float x = 16 + i * (tw + 6);
-            float w = i == 5 ? tripW : tw;
-            if (i == 0) f1Tile(x, 252, tw, 64, "미션오일", m.text("atf"), "°C", F1_CYAN);
-            else if (i == 1) f1Tile(x, 252, tw, 64, "냉각수", m.text("cool"), "°C", coolCol());
-            else if (i == 2) f1TileIO(x, 252, tw, 64);
-            else if (i == 3) f1MafGraph(x, 252, tw, 64);
-            else if (i == 4) f1Tile(x, 252, tw, 64, "엔진 부하", m.text("load"), "%", F1_CYAN);
-            else f1TileTrip(x, 252, w, 64);
-        }
-        // 맨 아래 3분할: 왼쪽 DPF 정보, 가운데 타이어 공기압(타이어 배치대로), 오른쪽 배터리
-        f1Bottom();
+        // 왼쪽 아래: 작은 타일 3개 + DPF 2×2
+        float tw = (252 - 12) / 3f;
+        f1SmallTile(16, 252, tw, 64, "미션오일", m.text("atf"), "°C", F1_CYAN);
+        f1SmallTile(16 + tw + 6, 252, tw, 64, "냉각수", m.text("cool"), "°C", coolCol());
+        f1SmallTile(16 + 2 * (tw + 6), 252, tw, 64, "흡기온/외기온", f1IoText(), "°C", F1_CYAN);
+        g.rect(16, 322, 252, 97, 12, F1_PANEL);
+        g.frame(16, 322, 252, 97, 12, F1_EDGE);
+        g.text("DPF 잔량", 78, 338, 11, F1_DIM, false, Gx.CENTER, 108);
+        g.val(m.text("soot"), "g", 78, 360, 18, 11, sootCol(), Gx.CENTER, 108);
+        g.text("온도", 204, 338, 11, F1_DIM, false, Gx.CENTER, 108);
+        g.val(m.text("dt"), "°C", 204, 360, 18, 11, F1_INK, Gx.CENTER, 108);
+        g.text("재생 후 주행", 78, 384, 11, F1_DIM, false, Gx.CENTER, 108);
+        g.val(m.text("km"), "km", 78, 406, 18, 11, F1_GREEN, Gx.CENTER, 108);
+        g.text("DPF 황", 204, 384, 11, F1_DIM, false, Gx.CENTER, 108);
+        g.val(m.text("sulfur"), "mg", 204, 406, 18, 11, F1_DIM, Gx.CENTER, 108);
+        // 오른쪽 아래: 주행정보 2×2 + 타이어 2×2
+        g.rect(532, 252, 252, 64, 10, F1_PANEL);
+        g.frame(532, 252, 252, 64, 10, F1_EDGE);
+        float rl = 548, rlm = 658, rr = 666, rrm = 776;
+        f1TripRow(rl, 276, rlm - rl, "주행거리", m.text("dist"), "km");
+        f1TripRow(rr, 276, rrm - rr, "평균연비", m.text("eco"), "km/L");
+        f1TripRow(rl, 304, rlm - rl, "주행시간", m.text("time"), null);
+        f1TripRow(rr, 304, rrm - rr, "소모연료량", m.text("used"), "L");
+        g.rect(532, 322, 252, 97, 12, F1_PANEL);
+        g.frame(532, 322, 252, 97, 12, F1_EDGE);
+        g.text("타이어", 544, 340, 12, F1_DIM, true, Gx.LEFT, 50);
+        g.text("psi / °C", 770, 340, 10, F1_DIM, false, Gx.RIGHT, 48);
+        f1TireCell(595, 371, 0);
+        f1TireCell(721, 371, 1);
+        f1TireCell(595, 403, 2);
+        f1TireCell(721, 403, 3);
     }
 
-    /** GEAR 박스(276,54,248×116): 왼쪽에 기어 값 크게, 오른쪽은 두 줄 — 윗줄 `락업 ON`, 아랫줄 `순간분사량 100 cc/m` (라벨·값 한 줄). */
+    /** 흡기온/외기온 값: "31 / 22" (없으면 "—"). */
+    private String f1IoText() {
+        String a = m.text("iat"), b = m.text("out");
+        return (a == null ? Gx.NONE : a) + " / " + (b == null ? Gx.NONE : b);
+    }
+
+    /** 작은 타일: 라벨 위, 값·단위 아래 — 둘 다 가운데 정렬. */
+    private void f1SmallTile(float x, float y, float w, float h, String label, String v, String unit, int col) {
+        g.rect(x, y, w, h, 10, F1_PANEL);
+        g.frame(x, y, w, h, 10, F1_EDGE);
+        g.text(label, x + w / 2, y + 24, 11, F1_DIM, false, Gx.CENTER, w - 12);
+        g.val(v, unit, x + w / 2, y + 53, 22, 12, col, Gx.CENTER, w - 12);
+    }
+
+    /** GEAR 박스(276,54,248×90): 왼쪽에 기어 값 크게, 오른쪽은 두 줄 — 윗줄 `락업 ON`, 아랫줄 `순간분사량 100 cc/m`. */
     private void f1GearBox() {
-        g.rect(276, 54, 248, 116, 12, F1_PANEL);
-        g.frame(276, 54, 248, 116, 12, F1_EDGE);
+        g.rect(276, 54, 248, 90, 12, F1_PANEL);
+        g.frame(276, 54, 248, 90, 12, F1_EDGE);
         boolean hasGear = m.gear() != null;
-        g.text(hasGear ? m.gear() : Gx.NONE, 338, 144, hasGear ? 84 : 46, hasGear ? F1_RED : F1_DIM, true, Gx.CENTER, 120);
-        // 오른쪽 두 줄: 락업 ON / 순간분사량 100 cc/m (라벨 + 값 한 줄, 가운데 정렬)
+        g.text(hasGear ? m.gear() : Gx.NONE, 338, 132, hasGear ? 70 : 42, hasGear ? F1_RED : F1_DIM, true, Gx.CENTER, 120);
         boolean lockOn = m.shown("lock") > .5;
-        f1GearLine(462, 98, "락업", 13, vtxt("lock"), 26, null, 0, lockOn ? F1_GREEN : F1_DIM, 116);
-        f1GearLine(462, 148, "순간분사량", 11, f1CcNum(), 17, "cc/m", 10, F1_INK, 116);
+        f1GearLine(462, 85, "락업", 12, vtxt("lock"), 22, null, 0, lockOn ? F1_GREEN : F1_DIM, 116);
+        f1GearLine(462, 128, "순간분사량", 10, f1CcNum(), 15, "cc/m", 9, F1_INK, 116);
     }
 
     /**
