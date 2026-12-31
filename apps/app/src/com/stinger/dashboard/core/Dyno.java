@@ -1,0 +1,178 @@
+package com.stinger.dashboard.core;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
+/**
+ * F1 다이노(RPM×부하) 집계. 2.2 디젤 제원에 맞춰 RPM 950~4550을 100 rpm 36칸(중심 1000~4500)으로,
+ * 엔진 부하 0~100%를 3칸(L1·L2·L3)으로 나눈 108셀에 적중 횟수·토크/마력 평균·최대를 누적한다.
+ * 월별 CSV(dyno_YYYY-MM.csv) 한 줄이 셀 하나와 같다. Android에 기대지 않아 PC에서 시험한다.
+ */
+public final class Dyno {
+    public static final int RPM_BANDS = 36, LOAD_BANDS = 3, CELLS = RPM_BANDS * LOAD_BANDS;
+    public static final int RPM_FIRST = 1000, RPM_STEP = 100, RPM_LAST = 4500;
+    public static final int RPM_MIN = 950, RPM_MAX_EXCL = 4550;
+    public static final int MIN_HITS = 3;
+    /** 변속 직후 이 시간 안의 프레임은 적중에서 뺀다. */
+    public static final long SHIFT_HOLD_MS = 500;
+    /** 직전 프레임 대비 엔진 부하 변화가 이만큼(%%p) 이상이면 과도기로 본다. */
+    public static final double LOAD_JUMP = 40.0;
+    /** 과도기 필터 스위치(상수로 분리). */
+    public static boolean FILTER_SHIFT = true, FILTER_LOAD_JUMP = true;
+    public static final String HEADER = "month,rpm_band,load_band,hit_count,torque_avg,torque_max,hp_avg,hp_max";
+    static final String[] LOAD_NAMES = {"L1", "L2", "L3"};
+
+    private final long[] hits = new long[CELLS];
+    private final double[] tqSum = new double[CELLS], hpSum = new double[CELLS];
+    private final float[] tqMax = new float[CELLS], hpMax = new float[CELLS];
+    private String lastGear;
+    private double lastLoad = Double.NaN;
+    private long ignoreUntil = Long.MIN_VALUE;
+
+    public void clear() {
+        for (int i = 0; i < CELLS; i++) {
+            hits[i] = 0;
+            tqSum[i] = 0; hpSum[i] = 0;
+            tqMax[i] = 0; hpMax[i] = 0;
+        }
+        lastGear = null;
+        lastLoad = Double.NaN;
+        ignoreUntil = Long.MIN_VALUE;
+    }
+
+    /** RPM을 100 rpm 밴드 중심으로 반올림: 1950~2049 → 2000. 범위 밖은 -1. */
+    public static int rpmBand(double rpm) {
+        if (Double.isNaN(rpm) || rpm < RPM_MIN || rpm >= RPM_MAX_EXCL) return -1;
+        int band = ((int) (rpm + 50) / RPM_STEP) * RPM_STEP;
+        return band < RPM_FIRST || band > RPM_LAST ? -1 : band;
+    }
+
+    /** 엔진 부하 밴드: L1 0~50 미만, L2 50~80 미만, L3 80~100(포함). 범위 밖은 -1. */
+    public static int loadBand(double load) {
+        if (Double.isNaN(load) || load < 0 || load > 100) return -1;
+        return load < 50 ? 0 : load < 80 ? 1 : 2;
+    }
+
+    public static String loadBandName(int lb) {
+        return lb >= 0 && lb < LOAD_BANDS ? LOAD_NAMES[lb] : "";
+    }
+
+    public static int parseLoadBand(String s) {
+        if (s == null) return -1;
+        s = s.trim();
+        for (int i = 0; i < LOAD_NAMES.length; i++) if (LOAD_NAMES[i].equalsIgnoreCase(s) || String.valueOf(i + 1).equals(s)) return i;
+        return -1;
+    }
+
+    public static int rpmIndex(int rpmBand) {
+        if (rpmBand < RPM_FIRST || rpmBand > RPM_LAST || (rpmBand - RPM_FIRST) % RPM_STEP != 0) return -1;
+        return (rpmBand - RPM_FIRST) / RPM_STEP;
+    }
+
+    public static String monthKey(long epochMs) {
+        return new SimpleDateFormat("yyyy-MM", Locale.US).format(new Date(epochMs));
+    }
+
+    public static String fileName(String month) {
+        return "dyno_" + month + ".csv";
+    }
+
+    /**
+     * 실시간 OBD2 값 하나를 버킷에 넣는다. 유효하면 true.
+     * 토크/마력이 0 이하이거나 범위 밖이면 버리고, 변속 직후 500ms 안이거나 부하가 급변한
+     * 첫 프레임은 과도기로 보고 건너뛴다(그 값은 다음 프레임 비교 기준으로 남긴다).
+     */
+    public boolean add(double rpm, double load, double torque, double hp, long now, String gear) {
+        if (Double.isNaN(rpm) || Double.isNaN(load) || Double.isNaN(torque) || Double.isNaN(hp)) return false;
+        if (Double.isInfinite(rpm) || Double.isInfinite(load) || Double.isInfinite(torque) || Double.isInfinite(hp)) return false;
+        int rb = rpmBand(rpm), lb = loadBand(load);
+        if (rb < 0 || lb < 0 || torque <= 0 || hp <= 0) return false;
+        // 기어 변경 감지: 바뀐 뒤 SHIFT_HOLD_MS 동안은 적중에서 뺀다.
+        if (gear != null && gear.length() > 0) {
+            if (lastGear != null && !lastGear.equals(gear)) ignoreUntil = now + SHIFT_HOLD_MS;
+            lastGear = gear;
+        }
+        double prevLoad = lastLoad;
+        lastLoad = load;
+        if (FILTER_SHIFT && now < ignoreUntil) return false;
+        if (FILTER_LOAD_JUMP && !Double.isNaN(prevLoad) && Math.abs(load - prevLoad) >= LOAD_JUMP) return false;
+        int idx = rpmIndex(rb) * LOAD_BANDS + lb;
+        hits[idx]++;
+        tqSum[idx] += torque; hpSum[idx] += hp;
+        if (torque > tqMax[idx]) tqMax[idx] = (float) torque;
+        if (hp > hpMax[idx]) hpMax[idx] = (float) hp;
+        return true;
+    }
+
+    public int cells() { return CELLS; }
+    public long hits(int ri, int lb) { return hits[ri * LOAD_BANDS + lb]; }
+    public double torqueAvg(int ri, int lb) { long h = hits[ri * LOAD_BANDS + lb]; return h == 0 ? 0 : tqSum[ri * LOAD_BANDS + lb] / h; }
+    public double torqueMax(int ri, int lb) { return tqMax[ri * LOAD_BANDS + lb]; }
+    public double hpAvg(int ri, int lb) { long h = hits[ri * LOAD_BANDS + lb]; return h == 0 ? 0 : hpSum[ri * LOAD_BANDS + lb] / h; }
+    public double hpMax(int ri, int lb) { return hpMax[ri * LOAD_BANDS + lb]; }
+    public long totalHits() { long s = 0; for (long h : hits) s += h; return s; }
+
+    static String f1(double v) {
+        if (Double.isNaN(v) || Double.isInfinite(v)) return "0.0";
+        return String.format(Locale.US, "%.1f", v);
+    }
+
+    /** 월별 CSV 전체. 108셀을 RPM 오름차순·L1..L3 순서로 모두 쓴다(적중 0이면 평균·최대 0.0). */
+    public String toCsv(String month) {
+        StringBuilder b = new StringBuilder(8192);
+        b.append(HEADER).append("\r\n");
+        for (int ri = 0; ri < RPM_BANDS; ri++) {
+            int rpm = RPM_FIRST + ri * RPM_STEP;
+            for (int lb = 0; lb < LOAD_BANDS; lb++) {
+                int idx = ri * LOAD_BANDS + lb;
+                long h = hits[idx];
+                b.append(month).append(',').append(rpm).append(',').append(LOAD_NAMES[lb]).append(',').append(h).append(',')
+                    .append(f1(h > 0 ? tqSum[idx] / h : 0)).append(',').append(f1(tqMax[idx])).append(',')
+                    .append(f1(h > 0 ? hpSum[idx] / h : 0)).append(',').append(f1(hpMax[idx])).append("\r\n");
+            }
+        }
+        return b.toString();
+    }
+
+    /** 월별 CSV를 읽어 버킷을 채운다. 읽은 유효 줄 수를 돌려준다. */
+    public int loadCsv(String text) {
+        clear();
+        if (text == null) return 0;
+        int ok = 0, lineNo = 0;
+        for (String raw : text.split("\n")) {
+            String line = raw.trim();
+            if (line.isEmpty()) continue;
+            if (lineNo++ == 0) {
+                if (line.startsWith("\uFEFF")) line = line.substring(1);
+                if (line.equals(HEADER)) continue;
+                if (line.startsWith("month,")) continue;
+            }
+            String[] a = line.split(",", -1);
+            if (a.length != 8) continue;
+            try {
+                int rpm = Integer.parseInt(a[1].trim());
+                int lb = parseLoadBand(a[2]);
+                int ri = rpmIndex(rpm);
+                if (ri < 0 || lb < 0) continue;
+                long h = Long.parseLong(a[3].trim());
+                double ta = Double.parseDouble(a[4].trim());
+                double tm = Double.parseDouble(a[5].trim());
+                double pa = Double.parseDouble(a[6].trim());
+                double pm = Double.parseDouble(a[7].trim());
+                if (h < 0) continue;
+                int idx = ri * LOAD_BANDS + lb;
+                if (h == 0) { ok++; continue; }
+                hits[idx] = h;
+                tqSum[idx] = ta * h;
+                tqMax[idx] = (float) tm;
+                hpSum[idx] = pa * h;
+                hpMax[idx] = (float) pm;
+                ok++;
+            } catch (NumberFormatException e) {
+                // 잘못된 줄은 건너뛴다
+            }
+        }
+        return ok;
+    }
+}

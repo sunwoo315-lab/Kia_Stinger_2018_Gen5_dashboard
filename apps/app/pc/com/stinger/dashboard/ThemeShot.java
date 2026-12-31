@@ -198,49 +198,32 @@ public final class ThemeShot {
         // 다음 페이지: F1 버튼으로 3번(다이노)으로
         tap("tab:" + Theme.PAGE_F1_DYNO);
         ok("f1 F1 button goes to page 3 (dyno)", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_DYNO)));
+        core().dyno.clear();
         draw("t_f1_p3_dyno");
-        ok("f1 dyno page has axes", shows("마력 (PS)") && shows("토크 (Nm)") && shows("최근 10분") && shows("엔진 부하") && shows("DYNOGRAPH"));
-        ok("f1 dyno page has rpm ticks", shows("1000") && shows("6000") && shows("0"));
+        ok("f1 dyno page has axes", shows("마력 (PS)") && shows("토크 (Nm)") && shows("누적") && shows("엔진 부하") && shows("DYNOGRAPH"));
+        ok("f1 dyno page has rpm ticks 1000..4500", shows("1000") && shows("1500") && shows("3000") && shows("4500") && !shows("6000"));
         ok("f1 dyno no data yet shows dashes", shows("최대 마력 — · 최대 토크 —"));
-        // 10분 창(60점)을 채워 최대 마력/토크와 그때의 rpm을 확인한다:
-        // (2000rpm, 400Nm) = 113.9 PS, (3000rpm, 450Nm) = 192.2 PS → 최대 마력 192 PS @ 3000 rpm, 최대 토크 450 Nm @ 3000 rpm
-        float[] dR = (float[]) getField(ui(), "f1DyRpm"), dT = (float[]) getField(ui(), "f1DyTq"), dP = (float[]) getField(ui(), "f1DyPw");
-        for (int i = 0; i < dR.length; i++) { dR[i] = Float.NaN; dT[i] = Float.NaN; dP[i] = Float.NaN; }
-        dR[0] = 2000f; dT[0] = 400f; dP[0] = Ui.f1Hp(400, 2000);
-        dR[1] = 3000f; dT[1] = 450f; dP[1] = Ui.f1Hp(450, 3000);
-        setField(ui(), "f1DyN", 2);
-        setField(ui(), "f1DyHead", 2);
+        // 버킷: 2000 rpm/L3(고부하) 590 Nm 2번은 아직 안 보이고(<3), 3번째에 보인다. 3000 rpm/L2 450 Nm 3번.
+        com.stinger.dashboard.core.Dyno dy = core().dyno;
+        for (int i = 0; i < 2; i++) dy.add(2000, 90, 590, Ui.f1Hp(590, 2000), 1000 + i * 2000, "D5");
+        draw("t_f1_p3_dyno_lowhits");
+        ok("f1 dyno ignores <3 hits", shows("최대 마력 — · 최대 토크 —"));
+        dy.add(2000, 90, 590, Ui.f1Hp(590, 2000), 5000, "D5");
+        for (int i = 0; i < 3; i++) dy.add(3000, 60, 450, Ui.f1Hp(450, 3000), 7000 + i * 2000, "D5");
         draw("t_f1_p3_dyno_fill");
         ok("f1 dyno max power", shows("최대 마력 192 PS @ 3000 rpm"));
-        ok("f1 dyno max torque", shows("최대 토크 450 Nm @ 3000 rpm"));
-        ok("f1 dyno no trend yet", !hasText("최근 10분 · 추세선") && !Ui.f1DynoTrend(dR, dT, 2, 2, new float[5]));
+        ok("f1 dyno max torque", shows("최대 토크 590 Nm @ 2000 rpm"));
         ok("f1 hp formula", Math.abs(Ui.f1Hp(450, 3000) - 192.2f) < 0.2f);
-        ok("f1 dyno window 60 (10s)", Ui.F1_DY_N == 60 && dR.length == 60 && Ui.F1_DY_EVERY_MS == 10000);
-        // 표본 10개 이상·rpm 폭 500 이상이면 2차 추세선. 토크 = 200 + 0.05·rpm (1500~4000 rpm) → x=rpm/1000: 200 + 50x
-        for (int i = 0; i < 26; i++) {
-            float rr = 1500f + i * 100f, tt = 200f + 0.05f * rr;
-            dR[i] = rr; dT[i] = tt; dP[i] = Ui.f1Hp(tt, rr);
-        }
-        setField(ui(), "f1DyN", 26);
-        setField(ui(), "f1DyHead", 26);
-        float[] dco = new float[5];
-        boolean dtOk = Ui.f1DynoTrend(dR, dT, 26, 26, dco);
-        ok("f1 dyno trend fit", dtOk && Math.abs(dco[0] - 200f) < 0.5f && Math.abs(dco[1] - 50f) < 0.5f && Math.abs(dco[2]) < 0.1f
-            && Math.abs(dco[3] - 1500f) < 0.1f && Math.abs(dco[4] - 4000f) < 0.1f);
-        draw("t_f1_p3_dyno_trend");
-        ok("f1 dyno trend label", hasText("최근 10분 · 추세선"));
-        ok("f1 dyno trend max at 4000", shows("최대 마력 228 PS @ 4000 rpm") && shows("최대 토크 400 Nm @ 4000 rpm"));
-        ok("f1 dyno trend threshold", Ui.F1_DY_TREND_N == 10 && Ui.F1_DY_TREND_SPAN == 500f);
-        // 10분을 넘으면 오래된 점부터 밀려난다(링 버퍼): 먼저 넣은 400Nm 점이 새 점들에 밀려 최대 토크가 450 그대로
-        ok("f1 trace/dyno buffers small", Ui.F1_TR_N * 4 * 4 + Ui.F1_DY_N * 3 * 4 < 14000);
+        ok("f1 dyno buckets 36x3", dy.cells() == 108 && com.stinger.dashboard.core.Dyno.RPM_BANDS == 36 && com.stinger.dashboard.core.Dyno.LOAD_BANDS == 3);
+        ok("f1 dyno cell hits", dy.hits(10, 2) == 3 && dy.hits(20, 1) == 3 && dy.totalHits() == 6);
+        ok("f1 trace buffers small", Ui.F1_TR_N * 4 * 4 < 7000);
         // F1 버튼으로 다시 1번(게이지)로(3→1)
         tap("tab:" + Theme.PAGE_F1_DRIVE);
         ok("f1 F1 button wraps to gauge", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_DRIVE)));
         // 시험용 버퍼 되돌리기
         for (int i = 0; i < trS.length; i++) { trS[i] = Float.NaN; trR[i] = Float.NaN; trL[i] = Float.NaN; trT[i] = Float.NaN; }
         setField(ui(), "f1TrN", 0); setField(ui(), "f1TrHead", 0);
-        for (int i = 0; i < dR.length; i++) { dR[i] = Float.NaN; dT[i] = Float.NaN; dP[i] = Float.NaN; }
-        setField(ui(), "f1DyN", 0); setField(ui(), "f1DyHead", 0);
+        core().dyno.clear();
         // 설정 단추 → 설정 페이지(테마·UI 강화·자동 화면·기록) → 게이지로 돌아오기
         tap("tab:" + Theme.PAGE_SIG);
         draw("t_f1_settings");

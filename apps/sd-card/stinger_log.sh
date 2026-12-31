@@ -47,7 +47,7 @@ target() {
 look() {
     todo=
     for d in /data/media/0/Android/data/$PKG/files /data/data/$PKG/files; do
-        set -- $d/drive/drive_*.csv $d/log/sig_*.csv
+        set -- $d/drive/drive_*.csv $d/drive/dyno_*.csv $d/log/sig_*.csv
         for f in "$@"; do
             [ -f "$f" ] || continue
             target "$f"

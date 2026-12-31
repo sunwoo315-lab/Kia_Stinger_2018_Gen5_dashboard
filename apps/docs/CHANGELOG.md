@@ -693,7 +693,7 @@ Veloster N 대시보드(`reikop/veloster-n-dashboard`)의 `05-performance`·`01-
 - **시험**: CoreTest **1241 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**(21개 파일), ThemeShot **154 checks, 0 failed, 0 layout problems**.
 - **버전**: versionCode 36 / versionName 3.4.11. APK SHA-256 `3698960BC00055639C3B39536BDFC5F310F2C9A6528073578C2F981473984DCD`(MD5 `ED2459E52113CE78AC7EC62639B68578`). 로컬 `dashboard.apk`, `E:\dashboard.apk`에 넣었다(이전 E: v3.4.10 파일은 임시 `dashboard-v3.4.10-E-backup.apk`로 백업). 부팅 훅·로그 스크립트 변경 없음.
 
-## 0zi. v3.4.11 F1 테마 개편 — 게이지/추이(3분)/다이노(10분) (versionCode 36, 2026-12-31)
+## 0zi. v3.4.11 F1 테마 개편 — 게이지+그래프/추이(3분)/다이노(RPM×부하 월 누적) (versionCode 36, 2026-12-31)
 
 사용자 요청으로 F1 테마를 **3페이지 + 설정**으로 다시 짰다. 1번은 기존 그래프 4개 페이지의 게이지+그래프 한 화면을 그대로 1번으로 쓰고, 기존 2번(그래프 4개 한 열) 페이지는 삭제했다.
 맨 위 왼쪽 `F1` 버튼을 누르면 다음 페이지로 돈다(1→2→3→1).
@@ -710,20 +710,19 @@ Veloster N 대시보드(`reikop/veloster-n-dashboard`)의 `05-performance`·`01-
   - **하단(RPM 막대 위) = 토크(Nm)** — 초록 선 그래프(`F1_GREEN`, 어두운 테두리 `F1_BG` 2겹). 눈금은 최대 토크를 100 Nm 단위로 올림(최소 100·상한 600, `f1NiceHi`). 0선 바로 아래에서 아래로 뻗는다.
   - 오른쪽 끝이 `지금`, 왼쪽이 `3분 전` — 새 표본이 들어오면 왼쪽으로 흐른다(`f1TraceX`). 0.5초마다 한 점, 3분 = **360점**(`f1TrSpd`·`f1TrRpm`·`f1TrLoad`·`f1TrTq` 각 360 float, 약 5.6KB).
   - 윗줄 왼쪽 `속도`(시안)·현재 값·`최대 N · 평균 M`, 가운데 `부하 N%`(흰색)·`토크 N Nm`(초록), 오른쪽 `RPM`(노랑)·현재 값·`최대 N · 평균 M`. 현재 값은 가장 새 표본(오른쪽 끝)과 같다. 왼쪽 눈금(위 최대·가운데 0·아래 최대), 격자(가로 4칸·세로 6칸), 가운데 축, 아래 `3분 전`·`1:30 전`·`지금`.
-- **3번(다이노, `PAGE_F1_DYNO=8`)**: 다이노그래프. x = 회전수(0~6000 rpm, 1000 단위 눈금·`0` 포함), 왼쪽 y = **마력(PS)**, 오른쪽 y = **토크(Nm)** — 각각 5칸 눈금(마력 50 단위·토크 100 단위로 올림).
-  - **10초마다 한 점**(`F1_DY_EVERY_MS=10000`), **10분 = 60점**(`f1DyRpm[60]`·`f1DyTq[60]`·`f1DyPw[60]`, 약 0.7KB 링 버퍼). 10분이 지나면 오래된 점부터 밀려난다. 표본이 없으면 `최대 마력 — · 최대 토크 —`만 표시.
-  - 실측 표본은 **산점도**로 찍는다: 마력 시안·토크 노랑 3.2px 점(`f1Dyno`).
-  - **표본이 10개(`F1_DY_TREND_N`, 10초 간격으로 약 100초) 이상이고 rpm 폭이 500(`F1_DY_TREND_SPAN`) 이상이면 2차 추세선**을 그린다. 토크(Nm)를 x=rpm/1000에 대해 `T(x)=a+b·x+c·x²` 최소제곱(3×3 정규방정식, 가우시안 소거; 특이하면 1차로 대체)으로 맞추고(`Ui.f1DynoTrend`), 그 토크로 마력을 `T×rpm÷7023` 해서 두 곡선을 시안(마력)·노랑(토크) 2.2px 선으로 겹친다. 추세선이 있는 동안 제목은 `최근 10분 · 추세선`.
-  - 왼쪽 위 **`최대 마력 N PS @ R rpm`**(시안)·**`최대 토크 N Nm @ R rpm`**(노랑): 추세선이 있으면 추세선 위 최대점, 없으면 표본 최대점. 그 위치에 2px 동그라미(`f1DynoRing`)를 표시.
-  - 데이터는 `ctq`(크랭크 토크 Nm)와 `rpm`. 마력 = 토크 × 회전수 ÷ 7023 (PS, 1 PS = 75 kgf·m/s; `Ui.f1Hp`).
-  - 아래 한 줄 상태바: 왼쪽 `DYNOGRAPH`, 오른쪽에 색 사각형과 함께 현재 `엔진 부하`(빨강, %) · `토크`(노랑, Nm) · `마력`(시안, PS) (`f1DynoStat`).
-  - 표본은 1번 페이지에 있어도 계속 쌓인다(`f1Samples`에서 `f1TraceSample`·`f1DynoSample` 호출).
+- **3번(다이노, `PAGE_F1_DYNO=8`)**: 다이노그래프. x = 회전수 **1000~4500 rpm**(500 단위 눈금 1000,1500,…,4500), 왼쪽 y = **마력(PS)**, 오른쪽 y = **토크(Nm)** — 5칸 눈금(마력 50·토크 100 단위 올림).
+  - 실시간 OBD2 값(rpm·load·ctq, 마력 = 토크×rpm÷7023)을 **36 RPM 밴드(100 rpm, `950 ≤ rpm < 4550`, `rpmBand=((rpm+50)/100)*100`) × 3 부하 밴드(L1 0~50 미만, L2 50~80 미만, L3 80~100) = 108 셀**에 누적한다(`core/Dyno.java`): 셀마다 `hit_count`·`torque_avg`·`torque_max`·`hp_avg`·`hp_max`.
+  - **표시 필터**: 셀 `hit_count >= 3`(`Dyno.MIN_HITS`)인 유효 데이터만 점·선으로 그린다. 점 = 셀 평균(토크 노랑·마력 시안), 선 = rpm 밴드별 보이는 셀을 적중 횟수로 가중평균한 값을 이은 선. 최대 마력/토크와 동그라미는 보이는 셀의 `_max` 기준.
+  - **과도기 필터**: 기어 단수 변경 감지 뒤 500ms(`SHIFT_HOLD_MS`, `FILTER_SHIFT`), 직전 대비 엔진 부하 변화 ≥40%p(`LOAD_JUMP`, `FILTER_LOAD_JUMP`)인 첫 프레임은 적중에서 제외한다(상수/스위치로 분리). 토크/마력 ≤0, RPM·부하 범위 밖은 무시.
+  - **월별 CSV 누적**: `drive` 폴더에 `dyno_YYYY-MM.csv`. 헤더는 `month,rpm_band,load_band,hit_count,torque_avg,torque_max,hp_avg,hp_max`이고 108셀을 RPM 오름차순·L1~L3 순서로 모두 쓴다(적중 0은 0.0). 앱 시작·월 바뀜 때 기존 달 파일을 읽어 이어 누적하고, 임시 파일에 쓴 뒤 rename한다(`DynoLog`).
+  - **저장 박자**: 다이노 표본은 주행 CSV(OBD PID 값)와 같은 2초 행 박자(`DriveLog.Sink.row`)에서만 넣는다. 파일 쓰기는 `Core.saveLogs()`가 `rec.flush()`(sig log)·`drive.save()`(drive/PID CSV)·`dynoLog.flush()`(dyno CSV)를 **한꺼번에** 부른다. `Recorder.tick`은 SD 상태 확인만 하고 따로 flush하지 않는다. 저장 시점은 DriveLog의 2분 배치·정지 3초·날짜 변경·종료/재부팅.
+  - 아래 한 줄 상태바: `DYNOGRAPH` + 색 사각형과 현재 `엔진부하`(빨강 %)·`토크`(노랑 Nm)·`마력`(시안 PS). 가운데 제목은 `YYYY-MM 누적`.
 - **테마 페이지 (`core/Theme.java`)**: `PAGES[F1] = {PAGE_F1_DRIVE(5), PAGE_F1_TRACE(6), PAGE_F1_DYNO(8), PAGE_SIG(4)}`, 탭 이름 `{"게이지", "추이", "다이노", "설정"}`. 기존 `PAGE_F1_DPF(6)`는 `PAGE_F1_TRACE(6)`로 이름을 바꿔 쓴다.
   - 자동 화면: F1은 게이지 → 추이 → 다이노 → 게이지(`cycles` 셋 다 true, `nextAuto`).
 - **맨 위 왼쪽 `F1` 버튼 (`Ui.f1Top`→`f1NextPage`)**: 1→2(추이)→3(다이노)→1. 오른쪽 위 `설정` 버튼은 세 페이지 모두 그대로.
-- **시험**: CoreTest **1257 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**, ThemeShot **195 checks, 0 failed, 0 layout problems**.
-  - ThemeShot 새 시험: 1번 `f1 tile order`(미션오일→냉각수→흡기/외기), `f1 center graph order`(BOOST→공기량→차압→배터리), `f1 trip tile under speed gauge`, `f1 bottom row dpf left, tire right`, `f1 center column battery below dp`, `f1 trace has speed and rpm charts`, `f1 trace has time labels`, `f1 trace stats max/avg speed/rpm`(360점 직접 채움), `f1 trace header load and torque`(부하·토크 현재 값 표시), `f1 trace x flows right to left`·`oldest at left`(`f1TraceX`), `f1 dyno page has axes`, `f1 dyno no data yet shows dashes`, `f1 dyno max power`(192 PS @ 3000 rpm), `f1 dyno max torque`(450 Nm @ 3000 rpm), `f1 dyno no trend yet`(2점은 추세선 없음), `f1 dyno trend fit`(토크=200+0.05·rpm 26점 → a≈200·b≈50·c≈0), `f1 dyno trend label`, `f1 dyno trend max at 4000`(추세선 위 최대 228 PS·400 Nm), `f1 dyno trend threshold`(10점·500 rpm), `f1 dyno window 60 (10s)`(10초 간격·60점), `f1 hp formula`, `f1 trace/dyno buffers small`, `f1 F1 button goes to page 2/3`, `f1 F1 button wraps to gauge`, 자동 F1 `drive to trace`/`trace to dyno`/`dyno back to drive`, `t_f1_p2_trace`·`t_f1_p2_trace_fill`·`t_f1_p3_dyno`·`t_f1_p3_dyno_fill`·`t_f1_p3_dyno_trend`·`t_f1_p2_none`·`t_f1_p3_none` 렌더.
-- **버전**: versionName 3.4.11 / versionCode 36 유지(같은 배포본 v3.4.11을 다시 빌드해 릴리스 에셋을 교체). APK **186,151 bytes**, SHA-256 `FCF6633D8155026BFFF8DF70910C51ECA9ED9C254EF515D8410732730F773D50` (MD5 `038C1D672470478C049DA65071AFC145`). 로컬 `dashboard.apk`, `E:\dashboard.apk`와 GitHub release `v3.4.11` 에셋에 넣었다.
+- **시험**: CoreTest **1319 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**, ThemeShot **192 checks, 0 failed, 0 layout problems**.
+  - ThemeShot 새 시험: 1번 `f1 tile order`(미션오일→냉각수→흡기/외기), `f1 center graph order`(BOOST→공기량→차압→배터리), `f1 trip tile under speed gauge`, `f1 bottom row dpf left, tire right`, `f1 center column battery below dp`, `f1 trace has speed and rpm charts`, `f1 trace has time labels`, `f1 trace stats max/avg speed/rpm`(360점 직접 채움), `f1 trace header load and torque`(부하·토크 현재 값 표시), `f1 trace x flows right to left`·`oldest at left`(`f1TraceX`), `f1 dyno page has axes`, `f1 dyno page has rpm ticks 1000..4500`(6000 없음), `f1 dyno no data yet shows dashes`, `f1 dyno ignores <3 hits`(2적중 셀 숨김), `f1 dyno max power`(192 PS @ 3000 rpm), `f1 dyno max torque`(590 Nm @ 2000 rpm), `f1 dyno buckets 36x3`, `f1 dyno cell hits`, `f1 hp formula`, `f1 trace buffers small`, CoreTest `dyno()`(`Dyno` RPM/부하 밴드 경계·변속 500ms·부하 급변 필터·108행 CSV 왕복), `f1 F1 button goes to page 2/3`, `f1 F1 button wraps to gauge`, 자동 F1 `drive to trace`/`trace to dyno`/`dyno back to drive`, `t_f1_p2_trace`·`t_f1_p2_trace_fill`·`t_f1_p3_dyno`·`t_f1_p3_dyno_lowhits`·`t_f1_p3_dyno_fill`·`t_f1_p2_none`·`t_f1_p3_none` 렌더.
+- **버전**: versionName 3.4.11 / versionCode 36 유지(같은 배포본 v3.4.11을 다시 빌드해 릴리스 에셋을 교체). APK **188,666 bytes**, SHA-256 `49AD698B715FA8325028ACF7FF2E5B50B72C4C583D75079FDCA320D5D01033E8` (MD5 `76074FF926ADB25F5F4FDB38DACC879C`). 로컬 `dashboard.apk`, `E:\dashboard.apk`와 GitHub release `v3.4.11` 에셋에 넣었다.
 
 ## 1. 무엇을 바꿨나 (요약)
 

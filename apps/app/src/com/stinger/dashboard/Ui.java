@@ -8,6 +8,7 @@ import android.view.View;
 
 import com.stinger.dashboard.core.AutoShow;
 import com.stinger.dashboard.core.Cfg;
+import com.stinger.dashboard.core.Dyno;
 import com.stinger.dashboard.core.Fmt;
 import com.stinger.dashboard.core.Item;
 import com.stinger.dashboard.core.Items;
@@ -830,33 +831,8 @@ final class Ui {
         if (f1TrN < F1_TR_N) f1TrN++;
     }
 
-    // ---- F1 3번 페이지(다이노): 10초마다 한 점, 10분 = 60점. 최대 마력·토크는 이 10분 창 안의 최대값.
-    static final int F1_DY_N = 60;
-    static final long F1_DY_EVERY_MS = 10000;
-    private final float[] f1DyRpm = new float[F1_DY_N], f1DyTq = new float[F1_DY_N], f1DyPw = new float[F1_DY_N];
-    private int f1DyHead, f1DyN;
-    private long f1DyAt;
-
-    /** 추세선을 그리기 위한 최소 유효 표본 수(10점=100초)와 최소 회전수 폭(rpm). */
-    static final int F1_DY_TREND_N = 10;
-    static final float F1_DY_TREND_SPAN = 500f;
-    private final float[] f1DyTrend = new float[5];
-
     /** 마력(PS) = 토크(Nm) × 회전수 ÷ 7023 (1 PS = 75 kgf·m/s = 735.5 W). */
     static float f1Hp(double tq, double rpm) { return (float) (tq * rpm / 7023.0); }
-
-    private void f1DynoSample(long now) {
-        if (f1DyAt == 0) f1DyAt = now - F1_DY_EVERY_MS;
-        if (now - f1DyAt < F1_DY_EVERY_MS) return;
-        f1DyAt = now;
-        double rp = m.shown("rpm"), tq = m.shown("ctq");
-        boolean ok = !Double.isNaN(rp) && !Double.isNaN(tq) && rp >= 500 && tq > 0;
-        f1DyRpm[f1DyHead] = ok ? (float) rp : Float.NaN;
-        f1DyTq[f1DyHead] = ok ? (float) tq : Float.NaN;
-        f1DyPw[f1DyHead] = ok ? f1Hp(tq, rp) : Float.NaN;
-        f1DyHead = (f1DyHead + 1) % F1_DY_N;
-        if (f1DyN < F1_DY_N) f1DyN++;
-    }
 
     /**
      * F1 테마 한 화면(Veloster N 05-performance 참고): RPM·SPEED 원형 게이지, 가운데 GEAR·락업·분사량(cc/분),
@@ -864,7 +840,7 @@ final class Ui {
      * 하단 탭바 없이 화면 전체를 쓰고, 오른쪽 위 설정 단추로 신호 확인 화면을 연다.
      * RPM 눈금은 평소 3000(넘으면 1분간 4000, 4000을 넘으면 1분간 5000), SPEED는 평소 120(넘으면 1분간 140 … 200)이다.
      */
-    /** F1 그래프 표본·눈금 갱신. 1번(게이지)과 2번(그래프) 페이지가 같이 쓴다. */
+    /** F1 그래프 표본·눈금 갱신. 1번(게이지·그래프)과 2번(추이) 페이지가 같이 쓴다. */
     private void f1Samples(long now) {
         double bv = m.shown("boost"), dpv = m.shown("dp");
         f1BoostSample(bv, now);
@@ -874,7 +850,6 @@ final class Ui {
         f1BatSample(m.shown("bv"), m.shown("ba"), now);
         f1MafSample(m.shown("maf"), now);
         f1TraceSample(now);
-        f1DynoSample(now);
     }
 
     /**
@@ -1133,36 +1108,35 @@ final class Ui {
     }
 
     /**
-     * F1 3번 페이지: 다이노 그래프. x = 회전수(0~6000 rpm), 왼쪽 y = 마력(PS), 오른쪽 y = 토크(Nm).
-     * 10초마다 한 점씩 10분(60점)을 쌓고, 그 창 안의 최대 마력·최대 토크와 그때의 회전수를 보여 준다.
-     * 표본이 F1_DY_TREND_N개 이상 쌓이면 토크·마력의 2차 추세선을 겹쳐 그린다.
+     * F1 3번 페이지: 다이노그래프. x = 회전수 1000~4500 rpm(500 단위 눈금), 왼쪽 y = 마력(PS), 오른쪽 y = 토크(Nm).
+     * 이번 달 누적 버킷(core.dyno, 36 rpm 밴드 × 3 부하 밴드) 중 hit_count >= Dyno.MIN_HITS(3)인 셀만 점·선으로 그린다.
+     * 점은 셀의 평균(토크·마력), 선은 rpm 밴드마다 보이는 셀을 적중 횟수로 가중평균한 값. 최대값·동그라미는 셀 최대값 기준.
      */
     private void f1Dyno() {
         f1Top("F1", f1ClockText());
         long now = SystemClock.elapsedRealtime();
         f1Samples(now);
-        int n = f1DyN;
+        Dyno dy = core.dyno;
         float maxP = Float.NaN, maxT = Float.NaN, rpmP = 0, rpmT = 0;
-        for (int k = 0; k < n; k++) {
-            int idx = (f1DyHead - 1 - k + F1_DY_N * 2) % F1_DY_N;
-            float pp = f1DyPw[idx], tt = f1DyTq[idx];
-            if (Float.isNaN(tt)) continue;
-            if (Float.isNaN(maxT) || tt > maxT) { maxT = tt; rpmT = f1DyRpm[idx]; }
-            if (Float.isNaN(maxP) || pp > maxP) { maxP = pp; rpmP = f1DyRpm[idx]; }
-        }
-        boolean trend = f1DynoTrend(f1DyRpm, f1DyTq, f1DyHead, n, f1DyTrend);
-        if (trend) {
-            // 추세선이 있으면 최대값·최대점은 추세선 위에서 찾는다(그래프의 원과 글자가 곡선 위에 놓이게).
-            float r0 = f1DyTrend[3], r1 = f1DyTrend[4];
-            int steps = Math.max(8, (int) ((r1 - r0) / 10f));
-            maxP = Float.NaN; maxT = Float.NaN;
-            for (int i = 0; i <= steps; i++) {
-                float rr = r0 + (r1 - r0) * i / steps;
-                float xr = rr / 1000f;
-                float tv = (float) Math.max(0.0, f1DyTrend[0] + f1DyTrend[1] * xr + f1DyTrend[2] * xr * xr);
-                float pp = f1Hp(tv, rr);
-                if (Float.isNaN(maxT) || tv > maxT) { maxT = tv; rpmT = rr; }
-                if (Float.isNaN(maxP) || pp > maxP) { maxP = pp; rpmP = rr; }
+        float[] aggT = new float[Dyno.RPM_BANDS], aggP = new float[Dyno.RPM_BANDS];
+        boolean[] has = new boolean[Dyno.RPM_BANDS];
+        double[] sumT = new double[Dyno.RPM_BANDS], sumP = new double[Dyno.RPM_BANDS];
+        long[] sumH = new long[Dyno.RPM_BANDS];
+        for (int ri = 0; ri < Dyno.RPM_BANDS; ri++) {
+            int rpm = Dyno.RPM_FIRST + ri * Dyno.RPM_STEP;
+            for (int lb = 0; lb < Dyno.LOAD_BANDS; lb++) {
+                long h = dy.hits(ri, lb);
+                if (h < Dyno.MIN_HITS) continue;
+                double ta = dy.torqueAvg(ri, lb), tm = dy.torqueMax(ri, lb);
+                double pa = dy.hpAvg(ri, lb), pm = dy.hpMax(ri, lb);
+                sumT[ri] += ta * h; sumP[ri] += pa * h; sumH[ri] += h;
+                if (Float.isNaN(maxT) || tm > maxT) { maxT = (float) tm; rpmT = rpm; }
+                if (Float.isNaN(maxP) || pm > maxP) { maxP = (float) pm; rpmP = rpm; }
+            }
+            if (sumH[ri] > 0) {
+                has[ri] = true;
+                aggT[ri] = (float) (sumT[ri] / sumH[ri]);
+                aggP[ri] = (float) (sumP[ri] / sumH[ri]);
             }
         }
         float hiT = f1NiceHi(maxT, 100f, 100f, 600f), hiP = f1NiceHi(maxP, 50f, 50f, 300f);
@@ -1170,7 +1144,8 @@ final class Ui {
         g.rect(x, y, w, h, 12, F1_PANEL);
         g.frame(x, y, w, h, 12, F1_EDGE);
         g.text("마력 (PS)", x + 16, y + 22, 13, F1_CYAN, true, Gx.LEFT, 120);
-        g.text(trend ? "최근 10분 · 추세선" : "최근 10분", x + w / 2, y + 22, 12, F1_DIM, false, Gx.CENTER, 160);
+        String month = core.dynoLog.month();
+        g.text((month == null ? "" : month + " ") + "누적", x + w / 2, y + 22, 12, F1_DIM, false, Gx.CENTER, 160);
         g.text("토크 (Nm)", x + w - 16, y + 22, 13, F1_AMBER, true, Gx.RIGHT, 120);
         if (Float.isNaN(maxT)) {
             g.text("최대 마력 — · 최대 토크 —", x + 16, y + 48, 15, F1_DIM, false, Gx.LEFT, 420);
@@ -1183,49 +1158,48 @@ final class Ui {
         float py1 = py0 + ph, px1 = px0 + pw;
         g.rect(px0, py0, pw, ph, 4, F1_BG);
         for (int i = 1; i < 5; i++) g.rect(px0, py0 + ph * i / 5f, pw, 1, 0, F1_TRACK);
-        for (int i = 1; i < 6; i++) g.rect(px0 + pw * i / 6f, py0, 1, ph, 0, F1_TRACK);
-        for (int i = 0; i <= 6; i++) g.text(String.valueOf(i * 1000), px0 + pw * i / 6f, py1 + 15, 10, F1_DIM, false, Gx.CENTER, 44);
+        // x = 1000~4500 rpm, 500 단위 눈금 8개(1000,1500,…,4500)
+        for (int i = 1; i < 7; i++) g.rect(px0 + pw * i / 7f, py0, 1, ph, 0, F1_TRACK);
+        for (int i = 0; i <= 7; i++) g.text(String.valueOf(Dyno.RPM_FIRST + i * 500), px0 + pw * i / 7f, py1 + 15, 10, F1_DIM, false, Gx.CENTER, 44);
         for (int i = 0; i <= 5; i++) {
             float yy = py1 - ph * i / 5f;
             g.text(Fmt.dec(hiP * i / 5f, 0), px0 - 6, yy + 4, 10, F1_CYAN, false, Gx.RIGHT, 44);
             g.text(Fmt.dec(hiT * i / 5f, 0), px1 + 6, yy + 4, 10, F1_AMBER, false, Gx.LEFT, 44);
         }
-        // 산점도: 마력(시안) · 토크(노랑), 최근 10분 창
-        for (int k = 0; k < n; k++) {
-            int idx = (f1DyHead - 1 - k + F1_DY_N * 2) % F1_DY_N;
-            float tt = f1DyTq[idx], pp = f1DyPw[idx], r0 = f1DyRpm[idx];
-            if (Float.isNaN(tt)) continue;
-            float px = px0 + pw * Math.min(1f, Math.max(0f, r0 / 6000f));
-            float yt = py1 - ph * Math.min(1f, Math.max(0f, tt / hiT));
-            float yp = py1 - ph * Math.min(1f, Math.max(0f, pp / hiP));
-            g.rect(px - 1.6f, yp - 1.6f, 3.2f, 3.2f, 0, F1_CYAN);
-            g.rect(px - 1.6f, yt - 1.6f, 3.2f, 3.2f, 0, F1_AMBER);
-        }
-        // 표본이 일정량(F1_DY_TREND_N) 이상이고 rpm 폭이 충분하면 2차 추세선을 겹쳐 그린다.
-        if (trend) {
-            Path pT = new Path(), pP = new Path();
-            float r0 = f1DyTrend[3], r1 = f1DyTrend[4];
-            int steps = Math.max(8, (int) ((r1 - r0) / 50f));
-            for (int i = 0; i <= steps; i++) {
-                float rr = r0 + (r1 - r0) * i / steps;
-                float xr = rr / 1000f;
-                float tv = (float) Math.max(0.0, f1DyTrend[0] + f1DyTrend[1] * xr + f1DyTrend[2] * xr * xr);
-                float px = px0 + pw * Math.min(1f, Math.max(0f, rr / 6000f));
-                float yt = py1 - ph * Math.min(1f, Math.max(0f, tv / hiT));
-                float yp = py1 - ph * Math.min(1f, Math.max(0f, f1Hp(tv, rr) / hiP));
-                if (i == 0) { pT.moveTo(px, yt); pP.moveTo(px, yp); } else { pT.lineTo(px, yt); pP.lineTo(px, yp); }
+        // 보이는 셀(적중 >= MIN_HITS)마다 점: 마력 시안·토크 노랑
+        for (int ri = 0; ri < Dyno.RPM_BANDS; ri++) {
+            float px = dynoX(px0, pw, Dyno.RPM_FIRST + ri * Dyno.RPM_STEP);
+            for (int lb = 0; lb < Dyno.LOAD_BANDS; lb++) {
+                if (dy.hits(ri, lb) < Dyno.MIN_HITS) continue;
+                float yt = py1 - ph * Math.min(1f, Math.max(0f, (float) dy.torqueAvg(ri, lb) / hiT));
+                float yp = py1 - ph * Math.min(1f, Math.max(0f, (float) dy.hpAvg(ri, lb) / hiP));
+                g.rect(px - 1.6f, yp - 1.6f, 3.2f, 3.2f, 0, F1_CYAN);
+                g.rect(px - 1.6f, yt - 1.6f, 3.2f, 3.2f, 0, F1_AMBER);
             }
+        }
+        // rpm 밴드별 가중평균 선(보이는 셀이 있는 밴드만 이어 그린다)
+        Path pT = new Path(), pP = new Path();
+        boolean any = false;
+        for (int ri = 0; ri < Dyno.RPM_BANDS; ri++) {
+            if (!has[ri]) continue;
+            float px = dynoX(px0, pw, Dyno.RPM_FIRST + ri * Dyno.RPM_STEP);
+            float yt = py1 - ph * Math.min(1f, Math.max(0f, aggT[ri] / hiT));
+            float yp = py1 - ph * Math.min(1f, Math.max(0f, aggP[ri] / hiP));
+            if (!any) { pT.moveTo(px, yt); pP.moveTo(px, yp); any = true; }
+            else { pT.lineTo(px, yt); pP.lineTo(px, yp); }
+        }
+        if (any) {
             g.path(pT, 4.2f, F1_BG);
             g.path(pP, 4.2f, F1_BG);
             g.path(pT, 2.2f, F1_AMBER);
             g.path(pP, 2.2f, F1_CYAN);
         }
-        // 최대 마력·최대 토크 자리에 동그라미 (참고 다이노그래프처럼)
+        // 최대 마력·최대 토크 자리에 동그라미
         if (!Float.isNaN(maxT)) {
-            float pxp = px0 + pw * Math.min(1f, Math.max(0f, rpmP / 6000f));
+            float pxp = dynoX(px0, pw, rpmP);
             float pyp = py1 - ph * Math.min(1f, Math.max(0f, maxP / hiP));
             f1DynoRing(pxp, pyp, F1_CYAN);
-            float pxt = px0 + pw * Math.min(1f, Math.max(0f, rpmT / 6000f));
+            float pxt = dynoX(px0, pw, rpmT);
             float pyt = py1 - ph * Math.min(1f, Math.max(0f, maxT / hiT));
             f1DynoRing(pxt, pyt, F1_AMBER);
         }
@@ -1239,6 +1213,11 @@ final class Ui {
         f1DynoStat(290, by, F1_RED, "엔진 부하", m.text("load"), "%");
         f1DynoStat(486, by, F1_AMBER, "토크", m.text("ctq"), "Nm");
         f1DynoStat(678, by, F1_CYAN, "마력", hp, "PS");
+    }
+
+    /** 다이노 x 자리: 1000~4500 rpm을 그래프 폭에 선형 대응. */
+    private static float dynoX(float px0, float pw, float rpm) {
+        return px0 + pw * Math.min(1f, Math.max(0f, (rpm - Dyno.RPM_FIRST) / (float) (Dyno.RPM_LAST - Dyno.RPM_FIRST)));
     }
 
     /** 최대점 동그라미: 1px 테두리 두 겹으로 2px 고리. */
@@ -1258,60 +1237,6 @@ final class Ui {
         g.text(label, x + sw + g1, by + 37, 13, F1_DIM, false, Gx.LEFT, 120);
         g.text(v, x + sw + g1 + lw + g2, by + 39, 25, F1_INK, true, Gx.LEFT, 100);
         g.text(unit, x + sw + g1 + lw + g2 + vw + g3, by + 37, 11, F1_DIM, false, Gx.LEFT, 60);
-    }
-
-    /**
-     * 최근 표본에서 토크(Nm)의 rpm 2차 추세선 계수를 구한다.
-     * x = rpm/1000 으로 놓고 T(x) = a + b·x + c·x² 의 최소제곱해.
-     * 표본이 F1_DY_TREND_N 미만이거나 rpm 폭이 F1_DY_TREND_SPAN 미만이면 false.
-     * out = {a, b, c, 최소 rpm, 최대 rpm}.
-     */
-    static boolean f1DynoTrend(float[] rpm, float[] tq, int head, int n, float[] out) {
-        int N = rpm.length;
-        double s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0, y0 = 0, y1 = 0, y2 = 0;
-        double minR = Double.MAX_VALUE, maxR = -Double.MAX_VALUE;
-        int cnt = 0;
-        for (int k = 0; k < n; k++) {
-            int idx = (head - 1 - k + N * 2) % N;
-            float r = rpm[idx], t = tq[idx];
-            if (Float.isNaN(r) || Float.isNaN(t)) continue;
-            double x = r / 1000.0;
-            double x2 = x * x;
-            s0 += 1; s1 += x; s2 += x2; s3 += x2 * x; s4 += x2 * x2;
-            y0 += t; y1 += x * t; y2 += x2 * t;
-            if (r < minR) minR = r;
-            if (r > maxR) maxR = r;
-            cnt++;
-        }
-        if (cnt < F1_DY_TREND_N || maxR - minR < F1_DY_TREND_SPAN) return false;
-        // 가우스 소거(부분 피벗)로 3×3 정규방정식 풀이
-        double[][] m = {{s0, s1, s2, y0}, {s1, s2, s3, y1}, {s2, s3, s4, y2}};
-        boolean quad = true;
-        for (int col = 0; col < 3; col++) {
-            int piv = col;
-            for (int r = col + 1; r < 3; r++) if (Math.abs(m[r][col]) > Math.abs(m[piv][col])) piv = r;
-            if (Math.abs(m[piv][col]) < 1e-9) { quad = false; break; }
-            double[] tmp = m[col]; m[col] = m[piv]; m[piv] = tmp;
-            for (int r = col + 1; r < 3; r++) {
-                double f = m[r][col] / m[col][col];
-                for (int c = col; c < 4; c++) m[r][c] -= f * m[col][c];
-            }
-        }
-        double a, b, c;
-        if (quad) {
-            c = m[2][3] / m[2][2];
-            b = (m[1][3] - m[1][2] * c) / m[1][1];
-            a = (m[0][3] - m[0][1] * b - m[0][2] * c) / m[0][0];
-        } else {
-            double den = s0 * s2 - s1 * s1;
-            if (Math.abs(den) < 1e-9) return false;
-            a = (y0 * s2 - y1 * s1) / den;
-            b = (s0 * y1 - s1 * y0) / den;
-            c = 0;
-        }
-        out[0] = (float) a; out[1] = (float) b; out[2] = (float) c;
-        out[3] = (float) minR; out[4] = (float) maxR;
-        return true;
     }
 
     /** 타이어 한 칸: 공기압(굵게) + 온도(작게)를 cx 가운데로 맞춰 그린다. */

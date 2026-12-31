@@ -40,6 +40,7 @@ final class DriveLog implements LocationListener {
     private final Model m;
     private final File dir;
     private final Handler io;
+    private final Sink sink;
     private final SimpleDateFormat time = new SimpleDateFormat("yyyy-MM-dd,HH:mm:ss", Locale.US);
     private final SimpleDateFormat dayFmt = new SimpleDateFormat("yyyyMMdd", Locale.US);
     private final StringBuilder buf = new StringBuilder(24576);
@@ -52,11 +53,20 @@ final class DriveLog implements LocationListener {
     volatile int files;
     volatile boolean failed;
 
-    DriveLog(Context c, Model m, File dir, Handler io) {
+    /** v3.4.13: 주행 CSV(PID 값)와 다이노 표본·저장(log·drive·dyno)을 같은 박자로 묶는 다리. */
+    interface Sink {
+        /** 주행 CSV 한 줄을 버퍼에 넣은 직후(2초 간격) — 다이노 표본도 여기서 넣는다. */
+        void row(long now);
+        /** 저장할 때 — log(sig)·drive·dyno를 한꺼번에 저장한다. */
+        void saveAll();
+    }
+
+    DriveLog(Context c, Model m, File dir, Handler io, Sink sink) {
         this.c = c;
         this.m = m;
         this.dir = dir;
         this.io = io;
+        this.sink = sink;
         io.post(new Runnable() {
             @Override public void run() {
                 trim(null);
@@ -126,23 +136,24 @@ final class DriveLog implements LocationListener {
             String d = dayFmt.format(when);
             // 날짜가 바뀔 때만 다음 날 파일로 간다. 같은 날은 재시작·재부팅·오랜 공백에도 이어 쓴다.
             if (name == null || !d.equals(day)) {
-                save();
+                sink.saveAll();
                 day = d;
                 name = pick(d);
             }
             rowAt = rowAt < 0 || now - rowAt >= ROW_MS * 2 ? now : rowAt + ROW_MS;
             if (buf.length() == 0) bufAt = now;
             Drive.row(buf, time.format(when), gps(now) ? fix : null, m);
+            sink.row(now);
         }
         boolean stop = !stopSaved && now - activeAt >= STOP_MS;
         if (buf.length() == 0 || go && !stop && now - bufAt < SAVE_MS) return;
         if (stop) stopSaved = true;
-        save();
+        sink.saveAll();
     }
 
     /** 지금까지를 저장하고 다음 줄부터 날짜에 맞는 파일을 다시 고른다(재부팅·시계 보정). */
     void cut() {
-        save();
+        sink.saveAll();
         name = null;
         day = null;
     }

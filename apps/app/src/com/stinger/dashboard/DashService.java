@@ -38,7 +38,7 @@ public final class DashService extends Service {
         main.removeCallbacks(tick);
         window.hide();
         Core.get(this).saveNow();
-        Core.get(this).drive.save();
+        Core.get(this).saveLogs();
         super.onDestroy();
     }
 

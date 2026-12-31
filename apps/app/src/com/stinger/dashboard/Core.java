@@ -14,6 +14,7 @@ import android.util.SparseArray;
 import android.util.SparseIntArray;
 
 import com.stinger.dashboard.core.Cfg;
+import com.stinger.dashboard.core.Dyno;
 import com.stinger.dashboard.core.Elm;
 import com.stinger.dashboard.core.ExitWatch;
 import com.stinger.dashboard.core.IgnWatch;
@@ -40,6 +41,9 @@ final class Core implements CanLink.Sink, ObdLink.Sink, Store.Newer {
     final Handler main = new Handler(Looper.getMainLooper());
     final Recorder rec;
     final DriveLog drive;
+    /** F1 3번 다이노 버킷(월 누적, CSV는 DynoLog가 drive 폴더에 쓴다). */
+    final Dyno dyno;
+    final DynoLog dynoLog;
     final CanLink link;
     final ObdLink obd;
     private final Context app;
@@ -68,7 +72,16 @@ final class Core implements CanLink.Sink, ObdLink.Sink, Store.Newer {
         store = new Store(c.getFilesDir(), io, main, this);
         model.load(store.load());
         model.now = SystemClock.elapsedRealtime();
-        drive = new DriveLog(c, model, Recorder.folder(c, "drive"), io);
+        dyno = new Dyno();
+        dynoLog = new DynoLog(c, io, dyno);
+        drive = new DriveLog(c, model, Recorder.folder(c, "drive"), io, new DriveLog.Sink() {
+            @Override public void row(long now) {
+                dynoLog.sample(now, model);
+            }
+            @Override public void saveAll() {
+                saveLogs();
+            }
+        });
         for (int[] a : Items.LG) canOf.put(a[0], a[1]);
         link = new CanLink(main, this);
         link.start();
@@ -80,7 +93,7 @@ final class Core implements CanLink.Sink, ObdLink.Sink, Store.Newer {
         off.addAction(Intent.ACTION_SHUTDOWN);
         c.registerReceiver(new BroadcastReceiver() {
             @Override public void onReceive(Context x, Intent i) {
-                drive.save();
+                saveLogs();
                 saveNow();
             }
         }, off);
@@ -129,8 +142,7 @@ final class Core implements CanLink.Sink, ObdLink.Sink, Store.Newer {
         if (exiting) return;
         exiting = true;
         rec.line(now, "obd 종료: 시동 중 OBD 연결 없음 60초");
-        rec.flush();
-        drive.save();
+        saveLogs();
         saveNow();
         waitIo(1500);
         app.stopService(new Intent(app, DashService.class));
@@ -155,6 +167,13 @@ final class Core implements CanLink.Sink, ObdLink.Sink, Store.Newer {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    /** log(sig)·주행 CSV(OBD PID)·다이노 CSV를 같은 시점에 한꺼번에 저장한다. */
+    void saveLogs() {
+        rec.flush();
+        drive.save();
+        dynoLog.flush();
     }
 
     void saveNow() {

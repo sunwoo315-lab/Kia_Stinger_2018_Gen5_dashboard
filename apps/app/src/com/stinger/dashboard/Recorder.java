@@ -28,7 +28,7 @@ import java.util.Locale;
  * 제어기 상태(0x8610)는 뒤쪽 전압·온도 값이 늘 흔들리므로, 앞의 네 바이트가 바뀌었거나 1분이 지났을 때만 남긴다.
  */
 final class Recorder {
-    private static final long FULL_MS = 60000, EACH_MS = 1000, FLUSH_MS = 5000;
+    private static final long FULL_MS = 60000, EACH_MS = 1000, SD_MS = 5000;
     /** 하루 파일(sig_yyyyMMdd.csv)이 이만큼 커지면 _2, _3 …으로 넘긴다. v3.3: 4MB → 8MB. */
     private static final int FILE_MAX = 8 << 20, TOTAL_MAX = 24 << 20;
     private static final char[] HEX = "0123456789ABCDEF".toCharArray();
@@ -42,7 +42,7 @@ final class Recorder {
     private final Handler io, main;
     private final SparseArray<long[]> last = new SparseArray<long[]>();
     private StringBuilder buf = new StringBuilder(8192);
-    private long fullUntil, flushAt;
+    private long fullUntil;
     private File file;
     private volatile String sdState = "SD카드 기록 확인 중";
     private long sdAt;
@@ -116,18 +116,15 @@ final class Recorder {
         e.setLength(0);
     }
 
+    /** 5초마다 SD 복사 상태만 본다. 버퍼 저장은 Core.saveLogs()가 drive·dyno와 한꺼번에 부른다. */
     void tick(long now) {
-        if (now < flushAt) return;
-        flushAt = now + FLUSH_MS;
-        flush();
-        if (now - sdAt >= 5000) {
-            sdAt = now;
-            io.post(new Runnable() {
-                @Override public void run() {
-                    sdState = sdCheck();
-                }
-            });
-        }
+        if (now - sdAt < SD_MS) return;
+        sdAt = now;
+        io.post(new Runnable() {
+            @Override public void run() {
+                sdState = sdCheck();
+            }
+        });
     }
 
     /** 연결 화면에 보여 줄 SD카드 복사 상태. 앱은 카드를 읽기만 한다. */

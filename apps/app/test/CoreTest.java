@@ -2578,6 +2578,92 @@ public class CoreTest {
         is("v349 retry widens next cycle", false, r.narrow());
     }
 
+    static void dyno() {
+        Dyno d = new Dyno();
+        is("dyno rpm 950", 1000, Dyno.rpmBand(950));
+        is("dyno rpm 1049", 1000, Dyno.rpmBand(1049));
+        is("dyno rpm 1950", 2000, Dyno.rpmBand(1950));
+        is("dyno rpm 2049", 2000, Dyno.rpmBand(2049));
+        is("dyno rpm 4549", 4500, Dyno.rpmBand(4549));
+        is("dyno rpm 949 ignore", -1, Dyno.rpmBand(949));
+        is("dyno rpm 4550 ignore", -1, Dyno.rpmBand(4550));
+        is("dyno rpm NaN ignore", -1, Dyno.rpmBand(Double.NaN));
+        is("dyno load 0 L1", 0, Dyno.loadBand(0));
+        is("dyno load 49.9 L1", 0, Dyno.loadBand(49.9));
+        is("dyno load 50 L2", 1, Dyno.loadBand(50));
+        is("dyno load 79.9 L2", 1, Dyno.loadBand(79.9));
+        is("dyno load 80 L3", 2, Dyno.loadBand(80));
+        is("dyno load 100 L3", 2, Dyno.loadBand(100));
+        is("dyno load 101 ignore", -1, Dyno.loadBand(101));
+        is("dyno load -1 ignore", -1, Dyno.loadBand(-1));
+        is("dyno load names", "L1,L2,L3", Dyno.loadBandName(0) + "," + Dyno.loadBandName(1) + "," + Dyno.loadBandName(2));
+        is("dyno parse band", 2, Dyno.parseLoadBand("L3"));
+        is("dyno file name", "dyno_2026-12.csv", Dyno.fileName("2026-12"));
+        is("dyno bucket count", 108, Dyno.CELLS);
+        is("dyno range", "1000..4500", Dyno.RPM_FIRST + ".." + Dyno.RPM_LAST);
+        is("dyno filter constants", "500,40.0,3", Dyno.SHIFT_HOLD_MS + "," + Dyno.LOAD_JUMP + "," + Dyno.MIN_HITS);
+
+        d.clear();
+        is("dyno torque<=0 ignored", false, d.add(2000, 60, 0, 50, 1000, "D5"));
+        is("dyno hp<=0 ignored", false, d.add(2000, 60, 300, 0, 1000, "D5"));
+        is("dyno add 1", true, d.add(2000, 60, 400, 40, 1000, "D5"));
+        is("dyno add 2", true, d.add(2010, 65, 420, 44, 3000, "D5"));
+        is("dyno add 3", true, d.add(2049, 79, 440, 48, 5000, "D5"));
+        int ri = 10, lb = 1; // 2000 rpm, L2
+        eq("dyno hits", 3, d.hits(ri, lb));
+        near("dyno torque avg", 420, d.torqueAvg(ri, lb), 1e-6);
+        near("dyno torque max", 440, d.torqueMax(ri, lb), 1e-6);
+        near("dyno hp avg", 44, d.hpAvg(ri, lb), 1e-6);
+        near("dyno hp max", 48, d.hpMax(ri, lb), 1e-6);
+        is("dyno total hits", 3L, d.totalHits());
+
+        // 변속 직후 500ms 필터
+        d.clear();
+        is("dyno gear start", true, d.add(2000, 60, 400, 40, 10000, "D5"));
+        is("dyno gear change frame skipped", false, d.add(2000, 60, 400, 40, 12000, "D4"));
+        is("dyno within 500ms skipped", false, d.add(2000, 60, 400, 40, 12499, "D4"));
+        is("dyno at 500ms accepted", true, d.add(2000, 60, 400, 40, 12500, "D4"));
+        is("dyno shift hits", 2L, d.hits(ri, lb));
+
+        // 부하 급변(>=40%p) 첫 프레임 필터: 30 -> 85 skipped, 86 accepted
+        d.clear();
+        is("dyno load start", true, d.add(2000, 30, 400, 40, 10000, null));
+        is("dyno load jump skipped", false, d.add(2000, 85, 400, 40, 12000, null));
+        is("dyno load after jump accepted", true, d.add(2000, 86, 400, 40, 14000, null));
+        is("dyno load jump L1", 1L, d.hits(ri, 0));
+        is("dyno load jump L3", 1L, d.hits(ri, 2));
+        is("dyno load jump total", 2L, d.totalHits());
+
+        // CSV 왕복
+        d.clear();
+        d.add(2000, 60, 400, 40, 1000, "D5");
+        d.add(2000, 60, 420, 44, 3000, "D5");
+        d.add(2000, 60, 440, 48, 5000, "D5");
+        d.add(3000, 85, 450, 192.2, 7000, "D5");
+        String csv = d.toCsv("2026-12");
+        String[] lines = csv.trim().split("\r?\n");
+        is("dyno csv header", Dyno.HEADER, lines[0]);
+        is("dyno csv 108 rows", 109, lines.length);
+        is("dyno csv first row", "2026-12,1000,L1,0,0.0,0.0,0.0,0.0", lines[1]);
+        String[] a = lines[32].split(",", -1);
+        is("dyno csv row month", "2026-12", a[0]);
+        is("dyno csv row rpm", "2000", a[1]);
+        is("dyno csv row load", "L2", a[2]);
+        is("dyno csv row hits", "3", a[3]);
+        is("dyno csv row tq avg", "420.0", a[4]);
+        is("dyno csv row tq max", "440.0", a[5]);
+        is("dyno csv row hp avg", "44.0", a[6]);
+        is("dyno csv row hp max", "48.0", a[7]);
+        Dyno e = new Dyno();
+        is("dyno csv load count", 108, e.loadCsv(csv));
+        is("dyno csv round hits", 3L, e.hits(10, 1));
+        near("dyno csv round tq avg", 420, e.torqueAvg(10, 1), 1e-6);
+        near("dyno csv round tq max", 440, e.torqueMax(10, 1), 1e-6);
+        near("dyno csv round hp max", 48, e.hpMax(10, 1), 1e-6);
+        is("dyno csv low cell kept", 1L, e.hits(20, 2));
+        is("dyno csv bad rows ignored", 0, new Dyno().loadCsv(Dyno.HEADER + "\nx,1,2,3,4,5,6,7\n"));
+    }
+
     public static void main(String[] a) throws Exception {
         drive();
         formulas();
@@ -2609,6 +2695,7 @@ public class CoreTest {
         sniff();
         auto();
         theme();
+        dyno();
         tone();
         System.out.println(n + " checks, " + bad + " failed");
         if (bad > 0) System.exit(1);
