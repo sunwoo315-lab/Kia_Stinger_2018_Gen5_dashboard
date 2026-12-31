@@ -53,6 +53,11 @@ look() {
             target "$f"
             [ "$(size "$f")" -gt "$(size "$t")" ] && todo="$todo $f"
         done
+        for f in $d/log/hud.log; do
+            [ -f "$f" ] || continue
+            target "$f"
+            [ "$(size "$f")" -gt "$(size "$t")" ] && todo="$todo $f"
+        done
         [ $first = 1 ] || continue
         for f in $d/log/crash.txt; do
             target "$f"

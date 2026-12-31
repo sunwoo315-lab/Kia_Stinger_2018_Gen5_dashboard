@@ -1,7 +1,7 @@
 # 스팅어 대시보드 앱 변경 기록
 
 대상: `apps/app` (원래 로컬 작업 경로: `stinger-dashboard\app`)
-마지막 빌드: v3.4.11 (versionCode 36), 2026-12-30
+마지막 빌드: v3.5.2 (versionCode 48), 2026-12-31
 
 이 문서는 앱 작업 이력과 OBD 요청표·제약을 기록한 것이다(저장소에서는 `apps/docs/CHANGELOG.md`).
 SD카드로 주행 기록을 옮기는 방법은 [`../sd-card/README.md`](../sd-card/README.md), 실차 검증 요약은 [`VEHICLE_TEST.md`](VEHICLE_TEST.md)에 있다.
@@ -1139,3 +1139,63 @@ Veloster N 대시보드(`reikop/veloster-n-dashboard`)의 `05-performance`·`01-
 - `안 오는 신호`는 기본 설정에서 `없음`이다. 이 차가 원래 보내지 않는 10개(`0x316·0x329·0x492·0x200·0x111·0x112·0x545·0x547·0x549·0x593`)를 직접 고른 경우에만 장애로 세지 않고 `없음 (이 차에서 원래 안 오는 신호 N개 제외)`로 표시한다.
   한 번이라도 왔던 신호가 5초 넘게 끊기면 장애로 표시된다. (`0x545·0x547·0x549·0x593`은 MICOM 게이트 20개에 없는 메시지라 게이트를 열어도 오지 않는다.)
 - 오른쪽 단추: `OBD 어댑터`(기기 선택·검색), `기록 복사 · 저장 위치 보기`, `주행 기록` 켜기/끄기, `UI 강화` 켜기/끄기(기본 꺼짐), `자동 화면` 켜기/끄기(10초 뒤 5초마다 주행→DPF→에코→타이어). 정차 중에만 누를 수 있다.
+
+---
+
+## HW301 경로 안내 HUD (v3.4.12, versionCode 37, 2026-12-31)
+
+HW301 동글 shim이 iPhone CarPlay의 iAP2 Route Guidance(`0x5201/0x5202/0x5204`)를 UDP 38888 `"STG1"` 패킷으로 보내면, 대시보드 앱이 이를 받아 별도 작은 창으로 회전 화살표·거리·도로명을 표시한다.
+
+- `core/Hud.java`: UDP 패킷(`STG1` + BE16 msg id + BE16 len + iAP2 메시지) 검증과 TLV 파싱. `0x5201`의 바뀐 항목만 오는 델타와 `0x5202` 회전 정보(인덱스별 캐시)를 합쳐 다음 회전을 고른다. 경로 상태 0·도착·안내 제공자 변경·60초 무수신이면 숨긴다. 정수는 빅엔디언 가변 길이, 문자열은 UTF-8.
+- `HudLink.java`: 앱 전체에 하나만 두는 UDP 38888 수신 스레드(`Core`가 시작).
+- `HudWindow.java`: `TYPE_PHONE` 오버레이 창(236×88). 회전 종류별 화살표(좌·우·직진·유턴·회전교차로·도착 등), 거리 문자열(없으면 숫자+단위로 계산), 회전 뒤 도로명은 `→`를 붙여 표시. 누르면 대시보드 열기, 끌면 이동. 내비와 CarPlay/미러링 위치는 따로 저장(`State.hudNaviX/Y`, `hudCpX/Y`, 속성 `hudwin`).
+- 테스트: `CoreTest` 1,325개 통과(HUD 파서 정상/델타/깨진 패킷/종료/제공자 변경/단위 표시/위치 저장 포함).
+
+## CarPlay 노래 정보 표시 (v3.4.13, versionCode 38, 2026-12-31)
+
+HW301 동글 shim이 iPhone의 iAP2 `NowPlayingUpdate(0x5001)`을 그대로 통과시키면서 UDP 38888 `"STG1"` 패킷으로 한 벌 더 보내면, 대시보드 앱이 이를 받아 별도 작은 창으로 곡 정보를 표시한다.
+
+- `core/NowPlaying.java`: `0x5001` TLV 파서. 그룹 0(제목 1, 길이 4, 앨범 6, 아티스트 12), 그룹 1(상태 0, 경과 1, 큐 2/3, 앱 이름 7)을 읽는다. 바뀐 항목만 오는 델타라 없는 값은 유지하고 빈 문자열은 지운다. 제목이 바뀌면 경과/길이를 새로 시작하고, 상태 0(정지)이면 숨긴다. 재생 중 2분, 일시정지·기타는 30분 무갱신이면 숨긴다. 재생 중에는 받은 뒤 흐른 시간만큼 경과 시간이 늘어난다.
+- `NowPlayingWindow.java`: 280×88 `TYPE_PHONE` 오버레이. 음표 아이콘(일시정지면 흐림), 제목, `가수 · 앨범`, 앱 이름, 진행 막대. 누르면 대시보드 열기, 끌면 이동. 내비와 CarPlay/미러링 위치를 따로 저장(`State.mediaNaviX/Y`, `mediaCpX/Y`, 속성 `mediawin`).
+- `HudLink.java`: 같은 UDP 38888 패킷을 `Hud`와 `NowPlaying` 양쪽에 넣는다.
+- 동글 shim: `0x5001`을 폰 데이터 재조립 대상에 추가하고 `np_to_hud()`로 UDP 전달만 한다(헤드유닛으로 가는 원본은 그대로). 로그에 `rgd phone 0x5001 ... -> hud udp ok (media total N)` 또는 `FAILED`가 남는다.
+- 테스트: `CoreTest` 1,402개 통과(NowPlaying 파서 정상/델타/일시정지/빈 제목/새 곡/정지/깨진 패킷/시간 초과/위치 저장 포함). 동글 shim host 테스트 통과, 이미지 재패키징.
+
+---
+
+## v3.5.0 최종 빌드 (versionCode 46, 2026-12-31)
+
+`build.ps1`의 `$name = '3.5.0'`($code = 46), `Ui.java`의 `VERSION = "3.5.0"`으로 맞춰 최종 빌드했다.
+
+- APK: **204,484 bytes**, SHA-256 `5126411773DD2012A4899489DC842F43EE42DD55880E141B77938FEBC0EA4D1D`, MD5 `8ACB993DD8FECAB7EE5F98FAFC9B1A9C`
+- 로컬 `dashboard.apk`, `app\out\dashboard.apk`, `E:\dashboard.apk` 모두 같은 해시/버전(`com.stinger.dashboard` 3.5.0 / 46) 확인
+- `CoreTest`: **1,498개 검사, 0개 실패**
+- 포함 기능:
+  - CarPlay HUD: 폭 248×100, 청록 바탕+시안 3px 테두리+노란 거리, 드래그 이동·두 번 탭 닫기(한 번 탭 무동작), `MainActivity.front`일 때만 표시
+  - 노래 위젯 제거(패킷 파서·`hud.log` 기록만 유지)
+  - 동글 shim: 경로 안내/노래 UDP 전달, `/mnt/UDISK/logs/cluster_dual.log` 영구 저장 및 부팅 시 `app.log`로 이전 로그 가져오기
+  - SD카드 `stinger_log.sh`: `hud.log` 복사
+  - 클러스터 TBT 브리지(`HudBridge`)
+
+---
+
+## v3.5.1 HUD 거리 단위 보완 (versionCode 47, 2026-12-31)
+
+iAP2 거리 문자열이 `"7"`처럼 단위 없이 숫자만 오는 경우 단위 TLV(`0x000C`/`0x5202` units)로 `km`/`mi`/`m`/`yd`/`ft`를 붙여 HUD에 `7km`처럼 표시한다. 이미 `7km`처럼 단위가 있는 문자열은 그대로 둔다.
+
+- `core/Hud.java`: `bareNumber()` + `unitSuffix()`, 단위 TLV가 문자열에만 있고 숫자 거리 TLV가 없어도 단위를 찾도록 fallback 추가
+- `CoreTest`: 1,506개 검사, 0개 실패 (거리 문자열 단위 보완 테스트 8개 추가)
+- APK: **204,694 bytes**, SHA-256 `7E64B405C96D989E281E8E68DEFB8B7868C64B477DDF60134D1E95E1705F1EBD`, MD5 `A57C9FF911DDC8E22ED38AA757C38DC1`
+- 로컬 `dashboard.apk`, `app\out\dashboard.apk`, `E:\dashboard.apk` 동일
+
+---
+
+## v3.5.2 F1 드라이브 모드 표시 수정 (versionCode 48, 2026-12-31)
+
+F1 상단 드라이브 모드 칩이 SPORT를 표시하지 않던 문제를 고쳤다. 원인은 이름 매핑이었다. LGE IVI 펌웨어 `GwHuPe00$DrivingModeStateNew`(0x84FA 바이트7 상위 니블)의 실제 값은 `0 COMFORT, 1 SPORT, 2 ECO, 3 SPORT+, 4 CUSTOM, 5 SMART, 6 N MODE, 7 SNOW, 8 ECO+`이고 9~13 예약·14 MODEFAIL·15 INVALID다. 앱은 1=COMFORT·2=ECO·3=SPORT·4=CUSTOM·5=SMART로 잘못 매핑해 실제 SPORT(1)를 COMFORT로 표시했고, COMFORT(0)는 무효로 보고 직전 값을 유지했다. 12-30·31 로그의 0x84FA 값(5/2/1/4/0)과 노브 왕복 구간(5→2→0→1→4→1→0→2→5)이 펌웨어 값 순서와 일치한다.
+
+- `Ui.java` `f1DriveLabel`: 0~8을 펌웨어 값 이름으로 표시, 9~15는 직전 유효값 유지(유효값 없으면 —). 칩 폭 104 안에 COMFORT·SPORT+까지 들어가는 것 ThemeShot 렌더로 확인.
+- `Items.java` drive 주석, `docs/SNIFF_PIDS.md`, `sd-card/README.md` 갱신.
+- 시험: CoreTest **1,506 checks, 0 failed**, ThemeShot **215 checks, 0 failed, 0 layout problems**(드라이브 모드 9개 이름 + 예약/고장/무효 유지 + 0 COMFORT·1 SPORT 시험 추가).
+- APK: **204,722 bytes**, SHA-256 `61FD748FDA5EFC4C33AF2BBCC1134CA16A4AFCC368F81BC8E77A07CB9CF7EA58`, MD5 `94F2D11B3266E72389F7BE7DE2709CC2`
+- 로컬 `dashboard.apk`, `app\out\dashboard.apk`, `E:\dashboard.apk` 동일. GitHub `main`·`double-obd`에 v3.4.12~v3.5.2 변경분을 push하고 release `v3.5.2`에 APK를 올렸다.

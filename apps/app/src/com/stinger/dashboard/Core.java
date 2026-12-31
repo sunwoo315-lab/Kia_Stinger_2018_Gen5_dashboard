@@ -17,10 +17,12 @@ import com.stinger.dashboard.core.Cfg;
 import com.stinger.dashboard.core.Dyno;
 import com.stinger.dashboard.core.Elm;
 import com.stinger.dashboard.core.ExitWatch;
+import com.stinger.dashboard.core.Hud;
 import com.stinger.dashboard.core.IgnWatch;
 import com.stinger.dashboard.core.Item;
 import com.stinger.dashboard.core.Items;
 import com.stinger.dashboard.core.Model;
+import com.stinger.dashboard.core.NowPlaying;
 import com.stinger.dashboard.core.Obd;
 import com.stinger.dashboard.core.Src;
 
@@ -46,6 +48,14 @@ final class Core implements CanLink.Sink, ObdLink.Sink, Store.Newer {
     final DynoLog dynoLog;
     final CanLink link;
     final ObdLink obd;
+    /** HW301 브리지가 보내는 CarPlay 경로 안내(UDP 38888). */
+    final Hud hud = new Hud();
+    /** 같은 UDP 채널로 오는 CarPlay 노래 정보(0x5001). */
+    final NowPlaying nowPlaying = new NowPlaying();
+    /** HUD/노래 패킷 수신 내역을 파일(hud.log)에 남겨 SD카드로 복사되게 한다. */
+    final HudLog hudLog;
+    private final HudBridge hudBridge;
+    private final HudLink hudLink;
     private final Context app;
     private final Handler io;
     private final Store store;
@@ -87,6 +97,10 @@ final class Core implements CanLink.Sink, ObdLink.Sink, Store.Newer {
         link.start();
         obd = new ObdLink(c, main, this);
         obd.start();
+        hudLog = new HudLog(app);
+        hudBridge = new HudBridge(app, hudLog);
+        hudLink = new HudLink(hud, nowPlaying, hudLog, hudBridge);
+        hudLink.start();
         main.post(tick);
         // 내비가 전원을 끄기 직전에 알린다. 아직 저장하지 않은 기록을 바로 저장한다
         IntentFilter off = new IntentFilter("com.lge.ivi.action.PREPARE_SYSTEM_OFF");

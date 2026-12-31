@@ -5,10 +5,12 @@
 
 - 패키지: `com.stinger.dashboard`
 - 런처 액티비티: `com.stinger.dashboard.MainActivity`
-- 현재 릴리스: **v3.4.11 (versionCode 36)** — [`dashboard.apk`](dashboard.apk)
-- APK SHA-256: `8F9E3A57C0F760D24D8E0DBC8E7705A835039982642161C1FBBAAAADB3D595E3`
-- CoreTest: **1257 checks, 0 failed** (PC 계산 시험) — 응답 혼입·엿듣기·전체 CAN(0x316/0x329/0x492)·22xx 엿듣기 해독(2201A0 RPM·22ED29 황·22B002 전압/거리·22ED05 크랭크 토크·22ED03 촉매 온도 대체·22ED01/22E0F1 냉각수·22ED01 MAP/부스트·페달·22ED03 EGT·22E001 엔진오일 대체)·22ED01 d5 레일압·d7 공기량(rpm)·d18 연료량(rpm)·22ED94 d4/d5/d6 예비(v3.4.5)·d19 bv 제외·22ED05 d31 해석 보류(v3.4.6)·turbo 삭제·oil CAN 0x492 통일·UI 페이지 분류(v3.4.7)·멀티 테마(분석/F1/시계)·F1 가변 눈금·그래프(부스트·차압·배터리·공기량)(v3.4.8)·연료 시간 기준 필터·부스트 +2.0 bar·F1 차압 가변 눈금·ATMA 60초 재시도(v3.4.9)·`22ED05` d22 기어·원문 상한 뒤 `obd msg`(v3.4.10)·상세 로그 10분 제한(v3.4.11)·F1 1번 게이지+그래프 4개(BOOST·공기량·차압·배터리) 한 화면·추이(3분, 부하 fill·토크 선)·다이노(RPM 1000~4500·부하 3밴드 108셀 월 누적 CSV `dyno_YYYY-MM.csv`, hit≥3 표시, 부하 3종 저(파랑)/중(초록)/고(빨강) 동시 곡선, WOT(L3)는 1적중부터 표시·저중부하만 변속/급변 필터, 실선=마력·점선=토크, 상태바 없이 그래프 확대, 실시간 셀 흰 고리 반짝, 속도 2201A0 d[6] 우선(없으면 CAN), 주행·DPF 정보 2줄 라벨+큰 값, PS↔HP·Nm↔kgf·m 터치 전환, 2초 PID 박자로 log·drive·dyno 한꺼번에 저장) 3페이지 개편(v3.4.11)·공존 무송신(ATCFC0 필수·주기 무송신 엿보기·SNIFF 고정)·UI 강화(UiFx)·자동 화면(AutoShow)·출처 대체·연비 끊김 제외·하루 CSV·시동 중 OBD 미연결 60초 종료 시험 포함
+- 현재 릴리스: **v3.5.2 (versionCode 48)** — [`dashboard.apk`](dashboard.apk)
+- APK SHA-256: `61FD748FDA5EFC4C33AF2BBCC1134CA16A4AFCC368F81BC8E77A07CB9CF7EA58`
+- CoreTest: **1506 checks, 0 failed** (PC 계산 시험) — 응답 혼입·엿듣기·전체 CAN(0x316/0x329/0x492)·22xx 엿듣기 해독(2201A0 RPM·22ED29 황·22B002 전압/거리·22ED05 크랭크 토크·22ED03 촉매 온도 대체·22ED01/22E0F1 냉각수·22ED01 MAP/부스트·페달·22ED03 EGT·22E001 엔진오일 대체)·22ED01 d5 레일압·d7 공기량(rpm)·d18 연료량(rpm)·22ED94 d4/d5/d6 예비(v3.4.5)·d19 bv 제외·22ED05 d31 해석 보류(v3.4.6)·turbo 삭제·oil CAN 0x492 통일·UI 페이지 분류(v3.4.7)·멀티 테마(분석/F1/시계)·F1 가변 눈금·그래프(부스트·차압·배터리·공기량)(v3.4.8)·연료 시간 기준 필터·부스트 +2.0 bar·F1 차압 가변 눈금·ATMA 60초 재시도(v3.4.9)·`22ED05` d22 기어·원문 상한 뒤 `obd msg`(v3.4.10)·상세 로그 10분 제한(v3.4.11)·F1 1번 게이지+그래프 4개(BOOST·공기량·차압·배터리) 한 화면·추이(3분, 부하 fill·토크 선)·다이노(RPM 1000~4500·부하 3밴드 108셀 월 누적 CSV `dyno_YYYY-MM.csv`, hit≥3 표시, 부하 3종 저(파랑)/중(초록)/고(빨강) 동시 곡선, WOT(L3)는 1적중부터 표시·저중부하만 변속/급변 필터, 실선=마력·점선=토크, 상태바 없이 그래프 확대, 실시간 셀 흰 고리 반짝, 속도 2201A0 d[6] 우선(없으면 CAN), 주행·DPF 정보 2줄 라벨+큰 값, PS↔HP·Nm↔kgf·m 터치 전환, 2초 PID 박자로 log·drive·dyno 한꺼번에 저장) 3페이지 개편(v3.4.11)·공존 무송신(ATCFC0 필수·주기 무송신 엿보기·SNIFF 고정)·UI 강화(UiFx)·자동 화면(AutoShow)·출처 대체·연비 끊김 제외·하루 CSV·시동 중 OBD 미연결 60초 종료 시험 포함
 - 로그 재생 시험: 실제 `sig_*.csv` 21개 **487 checks, 0 failed** (`app/replay.ps1`; 12-30 v3.4.3 공존 세션 포함)
+- 테마·화면 렌더 시험(`ThemeShot`): **215 checks, 0 failed, 0 layout problems**
+- HW301 CarPlay HUD·클러스터 TBT 브리지(v3.4.12~v3.5.2): UDP 38888 `STG1` 경로 안내 HUD(오버레이·`hud.log`), 거리 단위 보완, F1 드라이브 모드 0~8 매핑 수정(9~15 유지)
 
 ## ⚠️ 내비 단독 OBD / P-CAN 한계와 MICOM 분석 (2026-12-29)
 
@@ -198,6 +200,13 @@ ADB가 켜진 개발 모드에서는 `adb install -r dashboard.apk`로도 설치
   [`app/assets/NOTICE.txt`](app/assets/NOTICE.txt)와 루트 [`../NOTICE.md`](../NOTICE.md)에 있습니다.
 - Stinger 2.2 디젤 UDS/DID 정의 일부는 **OBDb/Kia-Stinger** (CC BY-SA 4.0, https://github.com/OBDb/Kia-Stinger), 부스트 MAP·냉각수 후보 자리 확인에는 OBDb Kia K5 signalset(CC BY-SA 4.0)을 참고했습니다.
 
+
+## v3.5.2 요약 (versionCode 48, 2026-12-31)
+
+- **HW301 CarPlay 경로 안내 HUD**(v3.4.12·v3.5.0): UDP 38888 `STG1` iAP2 Route Guidance(`0x5201/0x5202/0x5204`)를 `core/Hud.java`가 파싱하고, `HudLink`가 받아 `HudWindow` 오버레이(248×100, 드래그 이동·두 번 탭 닫기, 대시보드가 앞일 때만)로 표시한다. `HudBridge`가 `0x4d1`/`0x4e0`/`0x4d0` 클러스터 TBT 메시지로 전달하고 `hud.log`에 기록한다. 노래 정보는 파서·로그만 유지하고 위젯은 뺐다.
+- **HUD 거리 단위 보완**(v3.5.1): 거리 문자열이 단위 없는 숫자(`7`)면 단위 TLV(`0x000C`/`0x5202` units)로 `km`/`mi`/`m`/`yd`/`ft`를 붙여 `7km`처럼 표시한다.
+- **F1 드라이브 모드 표시 수정**(v3.5.2): LGE IVI `GwHuPe00$DrivingModeStateNew`(0x84FA d[7] 상위 니블) 매핑을 `0 COMFORT, 1 SPORT, 2 ECO, 3 SPORT+, 4 CUSTOM, 5 SMART, 6 N MODE, 7 SNOW, 8 ECO+`로 정정. 9~14(예약·MODEFAIL)·15(INVALID)는 직전 유효값 유지.
+- **검증**: CoreTest **1506 checks, 0 failed**, 로그 재생 **487 checks, 0 failed**(21개 파일), ThemeShot **215 checks, 0 failed, 0 layout problems**. 버전 versionCode 48 / versionName 3.5.2, APK **204,722 bytes**, SHA-256 `61FD748FDA5EFC4C33AF2BBCC1134CA16A4AFCC368F81BC8E77A07CB9CF7EA58` (MD5 `94F2D11B3266E72389F7BE7DE2709CC2`). 상세는 [`docs/CHANGELOG.md`](docs/CHANGELOG.md) v3.4.12~v3.5.2 절, [`../hud.md`](../hud.md).
 
 ## v3.4.11 상세 로그 10분 제한 요약
 

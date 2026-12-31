@@ -2589,6 +2589,457 @@ public class CoreTest {
         is("v349 retry widens next cycle", false, r.narrow());
     }
 
+    // ---- HW301 경로 안내 HUD (UDP 38888 "STG1" + iAP2 Route Guidance) ----
+    static byte[] hudTlv(int id, byte[] v) {
+        byte[] p = new byte[4 + v.length];
+        int n = v.length + 4;
+        p[0] = (byte) (n >> 8); p[1] = (byte) n;
+        p[2] = (byte) (id >> 8); p[3] = (byte) id;
+        System.arraycopy(v, 0, p, 4, v.length);
+        return p;
+    }
+
+    static byte[] hudNum(long v) {
+        byte[] r = new byte[8];
+        for (int i = 7; i >= 0; i--) {
+            r[i] = (byte) v;
+            v >>= 8;
+        }
+        int i = 0;
+        while (i < 7 && r[i] == 0) i++;
+        byte[] o = new byte[8 - i];
+        System.arraycopy(r, i, o, 0, o.length);
+        return o;
+    }
+
+    static byte[] hudStr(String s) throws Exception {
+        return s.getBytes("UTF-8");
+    }
+
+    static byte[] hudList(int... ids) {
+        byte[] r = new byte[ids.length * 2];
+        for (int i = 0; i < ids.length; i++) {
+            r[2 * i] = (byte) (ids[i] >> 8);
+            r[2 * i + 1] = (byte) ids[i];
+        }
+        return r;
+    }
+
+    static byte[] hudMsg(int id, byte[]... params) {
+        int n = 6;
+        for (byte[] p : params) n += p.length;
+        byte[] m = new byte[n];
+        m[0] = m[1] = 0x40;
+        m[2] = (byte) (n >> 8); m[3] = (byte) n;
+        m[4] = (byte) (id >> 8); m[5] = (byte) id;
+        int o = 6;
+        for (byte[] p : params) {
+            System.arraycopy(p, 0, m, o, p.length);
+            o += p.length;
+        }
+        return m;
+    }
+
+    static byte[] hudPkt(int id, byte[] msg) {
+        byte[] r = new byte[8 + msg.length];
+        r[0] = 'S'; r[1] = 'T'; r[2] = 'G'; r[3] = '1';
+        r[4] = (byte) (id >> 8); r[5] = (byte) id;
+        int n = msg.length;
+        r[6] = (byte) (n >> 8); r[7] = (byte) n;
+        System.arraycopy(msg, 0, r, 8, msg.length);
+        return r;
+    }
+
+    static void hud() throws Exception {
+        Hud h = new Hud();
+        long t = 5000;
+        Hud.Snap s = h.snap(t);
+        is("hud initially hidden", false, s.active);
+
+        byte[] pkt = hudPkt(Hud.MSG_UPDATE, hudMsg(Hud.MSG_UPDATE,
+            hudTlv(0x0000, hudNum(0x10)),
+            hudTlv(0x0001, hudNum(1)),
+            hudTlv(0x0003, hudStr("테헤란로")),
+            hudTlv(0x0004, hudStr("강남역")),
+            hudTlv(0x000A, hudNum(300)),
+            hudTlv(0x000B, hudStr("300m")),
+            hudTlv(0x000C, hudNum(Hud.UNIT_METERS)),
+            hudTlv(0x000D, hudList(1, 2)),
+            hudTlv(0x000E, hudNum(2)),
+            hudTlv(0x0013, hudStr("NAVER")),
+            hudTlv(0x0014, hudNum(1))));
+        is("hud update accepted", true, h.feed(pkt, 0, pkt.length, t));
+        s = h.snap(t);
+        is("hud active", true, s.active);
+        is("hud route state", 1, s.routeState);
+        is("hud distance string", "300m", s.distance);
+        is("hud road falls back to current", "테헤란로", s.road);
+        is("hud no next road yet", false, s.nextRoad);
+        is("hud maneuver unknown until 5202", Hud.TYPE_NOT_SET, s.type);
+
+        pkt = hudPkt(Hud.MSG_MANEUVER, hudMsg(Hud.MSG_MANEUVER,
+            hudTlv(0x0001, hudNum(1)),
+            hudTlv(0x0002, hudStr("좌회전")),
+            hudTlv(0x0003, hudNum(1)),
+            hudTlv(0x0004, hudStr("올림픽대로")),
+            hudTlv(0x0005, hudNum(120))));
+        is("hud maneuver accepted", true, h.feed(pkt, 0, pkt.length, t + 100));
+        s = h.snap(t + 100);
+        is("hud active maneuver type left", 1, s.type);
+        is("hud next road", "올림픽대로", s.road);
+        is("hud next road flag", true, s.nextRoad);
+        is("hud desc", "좌회전", s.desc);
+        is("hud current road kept", "테헤란로", s.currentRoad);
+
+        pkt = hudPkt(Hud.MSG_MANEUVER, hudMsg(Hud.MSG_MANEUVER,
+            hudTlv(0x0001, hudNum(2)), hudTlv(0x0003, hudNum(2)), hudTlv(0x0004, hudStr("다른도로"))));
+        is("hud other maneuver accepted", true, h.feed(pkt, 0, pkt.length, t + 200));
+        s = h.snap(t + 200);
+        is("hud active stays index 1", 1, s.type);
+        is("hud active road stays", "올림픽대로", s.road);
+
+        pkt = hudPkt(Hud.MSG_MANEUVER, hudMsg(Hud.MSG_MANEUVER,
+            hudTlv(0x0001, hudNum(1)), hudTlv(0x0003, hudNum(2))));
+        is("hud delta accepted", true, h.feed(pkt, 0, pkt.length, t + 300));
+        s = h.snap(t + 300);
+        is("hud delta type right", 2, s.type);
+        is("hud delta keeps desc", "좌회전", s.desc);
+        is("hud delta keeps after road", "올림픽대로", s.road);
+
+        pkt = hudPkt(Hud.MSG_UPDATE, hudMsg(Hud.MSG_UPDATE, hudTlv(0x000D, hudList(2))));
+        is("hud list delta accepted", true, h.feed(pkt, 0, pkt.length, t + 400));
+        s = h.snap(t + 400);
+        is("hud list selects maneuver 2", 2, s.type);
+        is("hud list selects maneuver 2 road", "다른도로", s.road);
+
+        pkt = hudPkt(Hud.MSG_UPDATE, hudMsg(Hud.MSG_UPDATE, hudTlv(0x000B, hudStr("120m"))));
+        is("hud dist delta accepted", true, h.feed(pkt, 0, pkt.length, t + 500));
+        is("hud dist delta", "120m", h.snap(t + 500).distance);
+
+        // 깨진 패킷은 상태를 바꾸지 않는다
+        byte[] good = hudPkt(Hud.MSG_UPDATE, hudMsg(Hud.MSG_UPDATE, hudTlv(0x0003, hudStr("나쁜길"))));
+        byte[] bad = good.clone();
+        bad[3] = '0';
+        is("hud bad magic rejected", false, h.feed(bad, 0, bad.length, t + 600));
+        bad = good.clone();
+        bad[7]--;
+        is("hud datagram length mismatch rejected", false, h.feed(bad, 0, bad.length, t + 600));
+        bad = good.clone();
+        bad[8] = 0x41;
+        is("hud bad iap2 sync rejected", false, h.feed(bad, 0, bad.length, t + 600));
+        bad = good.clone();
+        bad[13] = (byte) 0x99;
+        is("hud iap2 id mismatch rejected", false, h.feed(bad, 0, bad.length, t + 600));
+        byte[] badMsg = hudMsg(Hud.MSG_UPDATE, hudTlv(0x0003, hudStr("나쁜길")));
+        badMsg[6] = 0; badMsg[7] = 3;
+        pkt = hudPkt(Hud.MSG_UPDATE, badMsg);
+        is("hud tlv len<4 rejected", false, h.feed(pkt, 0, pkt.length, t + 600));
+        pkt = hudPkt(Hud.MSG_UPDATE, hudMsg(Hud.MSG_UPDATE, hudTlv(0x000A, new byte[9])));
+        is("hud numeric >8 bytes rejected", false, h.feed(pkt, 0, pkt.length, t + 600));
+        s = h.snap(t + 600);
+        is("hud rejected packets leave distance", "120m", s.distance);
+        is("hud rejected packets leave road", "다른도로", s.road);
+
+        // 숫자 거리만 있을 때 단위별 표시
+        Hud f = new Hud();
+        pkt = hudPkt(Hud.MSG_UPDATE, hudMsg(Hud.MSG_UPDATE, hudTlv(0x0001, hudNum(1)),
+            hudTlv(0x000A, hudNum(150)), hudTlv(0x000C, hudNum(Hud.UNIT_METERS))));
+        is("hud numeric dist accepted", true, f.feed(pkt, 0, pkt.length, 1000));
+        is("hud meters format", "150m", f.snap(1000).distance);
+        pkt = hudPkt(Hud.MSG_UPDATE, hudMsg(Hud.MSG_UPDATE, hudTlv(0x000A, hudNum(1500))));
+        is("hud numeric dist delta", true, f.feed(pkt, 0, pkt.length, 1100));
+        is("hud km from meters", "1.5km", f.snap(1100).distance);
+        pkt = hudPkt(Hud.MSG_UPDATE, hudMsg(Hud.MSG_UPDATE,
+            hudTlv(0x000C, hudNum(Hud.UNIT_KM)), hudTlv(0x000A, hudNum(12))));
+        is("hud km unit accepted", true, f.feed(pkt, 0, pkt.length, 1200));
+        is("hud km format", "12km", f.snap(1200).distance);
+        pkt = hudPkt(Hud.MSG_UPDATE, hudMsg(Hud.MSG_UPDATE,
+            hudTlv(0x000C, hudNum(Hud.UNIT_FEET)), hudTlv(0x000A, hudNum(600))));
+        is("hud feet accepted", true, f.feed(pkt, 0, pkt.length, 1300));
+        is("hud feet format", "600ft", f.snap(1300).distance);
+
+        // 거리 문자열이 단위 없이 숫자만 와도 단위 TLV로 단위를 붙인다 ("7" + km -> "7km")
+        Hud g = new Hud();
+        pkt = hudPkt(Hud.MSG_UPDATE, hudMsg(Hud.MSG_UPDATE, hudTlv(0x0001, hudNum(1)),
+            hudTlv(0x000B, hudStr("7")), hudTlv(0x000C, hudNum(Hud.UNIT_KM))));
+        is("hud bare dist km accepted", true, g.feed(pkt, 0, pkt.length, 1400));
+        is("hud bare dist km suffix", "7km", g.snap(1400).distance);
+        pkt = hudPkt(Hud.MSG_UPDATE, hudMsg(Hud.MSG_UPDATE,
+            hudTlv(0x000B, hudStr("300")), hudTlv(0x000C, hudNum(Hud.UNIT_METERS))));
+        is("hud bare dist m accepted", true, g.feed(pkt, 0, pkt.length, 1500));
+        is("hud bare dist m suffix", "300m", g.snap(1500).distance);
+        pkt = hudPkt(Hud.MSG_UPDATE, hudMsg(Hud.MSG_UPDATE, hudTlv(0x000B, hudStr("1.5")),
+            hudTlv(0x000C, hudNum(Hud.UNIT_YARDS))));
+        is("hud bare dist yd accepted", true, g.feed(pkt, 0, pkt.length, 1600));
+        is("hud bare dist yd suffix", "1.5yd", g.snap(1600).distance);
+        pkt = hudPkt(Hud.MSG_UPDATE, hudMsg(Hud.MSG_UPDATE, hudTlv(0x000B, hudStr("7km")),
+            hudTlv(0x000C, hudNum(Hud.UNIT_KM))));
+        is("hud unit string accepted", true, g.feed(pkt, 0, pkt.length, 1700));
+        is("hud unit string not doubled", "7km", g.snap(1700).distance);
+
+        // 경로 종료(state 0)와 새 경로
+        pkt = hudPkt(Hud.MSG_UPDATE, hudMsg(Hud.MSG_UPDATE, hudTlv(0x0001, hudNum(0))));
+        is("hud stop state accepted", true, h.feed(pkt, 0, pkt.length, t + 700));
+        s = h.snap(t + 700);
+        is("hud state 0 hidden", false, s.active);
+        is("hud state 0 clears distance", "", s.distance);
+        is("hud state 0 clears road", "", s.road);
+        pkt = hudPkt(Hud.MSG_UPDATE, hudMsg(Hud.MSG_UPDATE,
+            hudTlv(0x0001, hudNum(1)), hudTlv(0x000D, hudList(2))));
+        is("hud new route accepted", true, h.feed(pkt, 0, pkt.length, t + 800));
+        s = h.snap(t + 800);
+        is("hud new route active", true, s.active);
+        is("hud new route forgets old maneuver", Hud.TYPE_NOT_SET, s.type);
+        is("hud new route no old road", "", s.road);
+
+        // 안내 제공자가 바뀌면 회전 캐시를 버린다
+        pkt = hudPkt(Hud.MSG_MANEUVER, hudMsg(Hud.MSG_MANEUVER,
+            hudTlv(0x0001, hudNum(2)), hudTlv(0x0003, hudNum(3))));
+        is("hud new maneuver accepted", true, h.feed(pkt, 0, pkt.length, t + 900));
+        is("hud new maneuver type", 3, h.snap(t + 900).type);
+        pkt = hudPkt(Hud.MSG_UPDATE, hudMsg(Hud.MSG_UPDATE,
+            hudTlv(0x0013, hudStr("Apple Maps")), hudTlv(0x0003, hudStr("새도로"))));
+        is("hud source switch accepted", true, h.feed(pkt, 0, pkt.length, t + 1000));
+        s = h.snap(t + 1000);
+        is("hud source switch clears maneuver", Hud.TYPE_NOT_SET, s.type);
+        is("hud source switch road", "새도로", s.road);
+
+        is("hud fresh just inside timeout", true, h.snap(t + 1000 + Hud.STALE_MS).active);
+        is("hud stale after timeout", false, h.snap(t + 1000 + Hud.STALE_MS + 1).active);
+        pkt = hudPkt(Hud.MSG_LANE, hudMsg(Hud.MSG_LANE, hudTlv(0x0001, hudNum(7))));
+        is("hud lane accepted", true, h.feed(pkt, 0, pkt.length, t + 2000));
+        is("hud lane refreshes while active", true, h.snap(t + 2000).active);
+        pkt = hudPkt(Hud.MSG_STOP, hudMsg(Hud.MSG_STOP));
+        is("hud 5203 accepted", true, h.feed(pkt, 0, pkt.length, t + 2100));
+        is("hud 5203 hides", false, h.snap(t + 2100).active);
+        pkt = hudPkt(0x5299, hudMsg(0x5299));
+        is("hud unknown message rejected", false, h.feed(pkt, 0, pkt.length, t + 2200));
+
+        Properties p = new Properties();
+        State st = new State();
+        st.hudNaviX = 120; st.hudNaviY = 70; st.hudCpX = 130; st.hudCpY = 10;
+        st.save(p);
+        State r = State.load(p);
+        is("state saved hud window", "120|70|130|10", p.getProperty("hudwin"));
+        eq("hud window reload x", 120, r.hudNaviX);
+        eq("hud window reload y", 70, r.hudNaviY);
+        eq("hud window reload cp x", 130, r.hudCpX);
+        eq("hud window reload cp y", 10, r.hudCpY);
+        p.remove("hudwin");
+        eq("hud window default", 16, State.load(p).hudCpX);
+    }
+
+    // ---- HW301 CarPlay 노래 정보 (iAP2 NowPlayingUpdate 0x5001) ----
+    static byte[] hudCat(byte[]... parts) {
+        int n = 0;
+        for (byte[] p : parts) n += p.length;
+        byte[] r = new byte[n];
+        int o = 0;
+        for (byte[] p : parts) {
+            System.arraycopy(p, 0, r, o, p.length);
+            o += p.length;
+        }
+        return r;
+    }
+
+    static byte[] hudBe32(long v) {
+        return new byte[]{(byte) (v >> 24), (byte) (v >> 16), (byte) (v >> 8), (byte) v};
+    }
+
+    static byte[] hudBe1(int v) {
+        return new byte[]{(byte) v};
+    }
+
+    static byte[] npPkt(byte[]... groups) {
+        return hudPkt(NowPlaying.MSG_UPDATE, hudMsg(NowPlaying.MSG_UPDATE, groups));
+    }
+
+    static void nowPlaying() throws Exception {
+        NowPlaying n = new NowPlaying();
+        long t = 1000;
+        is("np initially hidden", false, n.snap(t).active);
+
+        byte[] g0 = hudCat(hudTlv(1, hudStr("Hype Boy")), hudTlv(4, hudBe32(180000)),
+            hudTlv(6, hudStr("NewJeans 1st EP")), hudTlv(12, hudStr("NewJeans")));
+        byte[] g1 = hudCat(hudTlv(0, hudBe1(1)), hudTlv(1, hudBe32(5000)),
+            hudTlv(2, hudBe32(0)), hudTlv(3, hudBe32(10)), hudTlv(7, hudStr("Melon")));
+        byte[] pkt = npPkt(hudTlv(0, g0), hudTlv(1, g1));
+        is("np update accepted", true, n.feed(pkt, 0, pkt.length, t));
+        NowPlaying.Snap s = n.snap(t);
+        is("np active", true, s.active);
+        is("np playing", true, s.playing);
+        is("np status", NowPlaying.STATUS_PLAYING, s.status);
+        is("np title", "Hype Boy", s.title);
+        is("np artist", "NewJeans", s.artist);
+        is("np album", "NewJeans 1st EP", s.album);
+        is("np app", "Melon", s.app);
+        eq("np duration", 180000L, s.duration);
+        eq("np elapsed", 5000L, s.elapsed);
+        eq("np elapsed advances while playing", 6500L, s.elapsedAt(t + 1500));
+        eq("np elapsed clamps at duration", 180000L, s.elapsedAt(t + 999999));
+        eq("np elapsed at same time", 5000L, s.elapsedAt(t));
+
+        // 바뀐 항목만 오는 델타: 가수만 바꾸면 제목·앨범·경과는 유지
+        pkt = npPkt(hudTlv(0, hudCat(hudTlv(12, hudStr("뉴진스")))));
+        is("np delta accepted", true, n.feed(pkt, 0, pkt.length, t + 100));
+        s = n.snap(t + 100);
+        is("np delta title kept", "Hype Boy", s.title);
+        is("np delta artist", "뉴진스", s.artist);
+        is("np delta album kept", "NewJeans 1st EP", s.album);
+        eq("np delta elapsed base kept", 5000L, s.elapsed);
+        eq("np delta elapsed from new update", 5500L, s.elapsedAt(t + 600));
+
+        // 일시정지: 경과 시간이 멈추고 창은 남는다
+        pkt = npPkt(hudTlv(1, hudCat(hudTlv(0, hudBe1(2)))));
+        is("np pause accepted", true, n.feed(pkt, 0, pkt.length, t + 200));
+        s = n.snap(t + 5000);
+        is("np paused active", true, s.active);
+        is("np paused not playing", false, s.playing);
+        is("np paused status", NowPlaying.STATUS_PAUSED, s.status);
+        eq("np paused elapsed frozen", 5000L, s.elapsedAt(t + 5000));
+        is("np paused fresh after playing limit", true, n.snap(t + 200 + NowPlaying.STALE_PLAYING_MS + 1000).active);
+
+        // 빈 제목은 항목을 지우고 창을 숨긴다
+        pkt = npPkt(hudTlv(0, hudCat(hudTlv(1, hudStr("")))));
+        is("np empty title accepted", true, n.feed(pkt, 0, pkt.length, t + 600));
+        s = n.snap(t + 600);
+        is("np empty title hides", false, s.active);
+        is("np empty title clears artist", "", s.artist);
+        is("np empty title clears album", "", s.album);
+        eq("np empty title clears elapsed", -1L, s.elapsed);
+        eq("np empty title clears duration", -1L, s.duration);
+
+        // 새 곡: 제목이 바뀌면 경과·길이를 새로 시작(같은 패킷에 없으면 경과 0, 길이 없음)
+        byte[] songA = npPkt(
+            hudTlv(0, hudCat(hudTlv(1, hudStr("Song A")), hudTlv(4, hudBe32(200000)))),
+            hudTlv(1, hudCat(hudTlv(1, hudBe32(1000)), hudTlv(0, hudBe1(1)))));
+        is("np song a accepted", true, n.feed(songA, 0, songA.length, t + 700));
+        s = n.snap(t + 700);
+        is("np new song a active", true, s.active);
+        eq("np new song a duration", 200000L, s.duration);
+        eq("np new song a elapsed", 1000L, s.elapsed);
+        pkt = npPkt(hudTlv(0, hudCat(hudTlv(1, hudStr("Song B")))));
+        is("np song b accepted", true, n.feed(pkt, 0, pkt.length, t + 800));
+        s = n.snap(t + 900);
+        is("np song b active", true, s.active);
+        is("np song b title", "Song B", s.title);
+        eq("np song b elapsed restarts", 0L, s.elapsed);
+        eq("np song b duration unknown", -1L, s.duration);
+        eq("np song b elapsed advances from restart", 500L, s.elapsedAt(t + 1300));
+
+        // 정지 상태는 창을 숨긴다
+        pkt = npPkt(hudTlv(1, hudCat(hudTlv(0, hudBe1(0)))));
+        is("np stopped accepted", true, n.feed(pkt, 0, pkt.length, t + 900));
+        s = n.snap(t + 900);
+        is("np stopped hides", false, s.active);
+        is("np stopped title kept", "Song B", s.title);
+        is("np stopped not playing", false, s.playing);
+
+        // 깨진 패킷은 상태를 바꾸지 않는다
+        byte[] good = npPkt(hudTlv(0, hudCat(hudTlv(1, hudStr("Good")))));
+        byte[] bad = good.clone();
+        bad[3] = '0';
+        is("np bad magic rejected", false, n.feed(bad, 0, bad.length, t + 1000));
+        bad = good.clone();
+        bad[7]--;
+        is("np datagram length mismatch rejected", false, n.feed(bad, 0, bad.length, t + 1000));
+        bad = good.clone();
+        bad[8] = 0x41;
+        is("np bad iap2 sync rejected", false, n.feed(bad, 0, bad.length, t + 1000));
+        bad = good.clone();
+        bad[13] = (byte) 0x52;
+        is("np iap2 id mismatch rejected", false, n.feed(bad, 0, bad.length, t + 1000));
+        bad = npPkt(hudTlv(0, hudCat(hudTlv(1, hudStr("X")))), hudTlv(0, hudCat(hudTlv(1, hudStr("Y")))));
+        is("np duplicate group rejected", false, n.feed(bad, 0, bad.length, t + 1000));
+        bad = npPkt(hudTlv(0, hudCat(hudTlv(4, new byte[]{0, 1, 2}))));
+        is("np duration not 4 bytes rejected", false, n.feed(bad, 0, bad.length, t + 1000));
+        bad = npPkt(hudTlv(1, hudCat(hudTlv(0, hudBe1(5)))));
+        is("np bad status rejected", false, n.feed(bad, 0, bad.length, t + 1000));
+        byte[] badGroup = hudCat(hudTlv(1, hudStr("X")));
+        badGroup[1] = 3;
+        bad = npPkt(hudTlv(0, badGroup));
+        is("np bad nested tlv rejected", false, n.feed(bad, 0, bad.length, t + 1000));
+        bad = hudPkt(Hud.MSG_UPDATE, hudMsg(Hud.MSG_UPDATE, hudTlv(1, hudNum(1))));
+        is("np route update id rejected", false, n.feed(bad, 0, bad.length, t + 1000));
+        bad = good.clone();
+        bad[1] = 'X';
+        is("np corrupted magic leaves state", false, n.feed(bad, 0, bad.length, t + 1000));
+        s = n.snap(t + 1000);
+        is("np rejected packets keep state", false, s.active);
+        is("np rejected packets keep title", "Song B", s.title);
+
+        // 재생 중 오래 끊기면 숨김, 일시정지 중에는 더 오래 유지
+        long pt = 10000;
+        pkt = npPkt(hudTlv(0, hudCat(hudTlv(1, hudStr("Live")))), hudTlv(1, hudCat(hudTlv(0, hudBe1(1)))));
+        is("np live accepted", true, n.feed(pkt, 0, pkt.length, pt));
+        is("np playing fresh at limit", true, n.snap(pt + NowPlaying.STALE_PLAYING_MS).active);
+        is("np playing stale after limit", false, n.snap(pt + NowPlaying.STALE_PLAYING_MS + 1).active);
+        pkt = npPkt(hudTlv(1, hudCat(hudTlv(0, hudBe1(2)))));
+        is("np live pause accepted", true, n.feed(pkt, 0, pkt.length, pt + 1));
+        is("np idle survives playing limit", true, n.snap(pt + 1 + NowPlaying.STALE_PLAYING_MS + 1000).active);
+        is("np idle fresh at limit", true, n.snap(pt + 1 + NowPlaying.STALE_IDLE_MS).active);
+        is("np idle stale after limit", false, n.snap(pt + 1 + NowPlaying.STALE_IDLE_MS + 1).active);
+
+        // 제목 없이 재생 상태만 와도 숨김
+        NowPlaying e = new NowPlaying();
+        pkt = npPkt(hudTlv(1, hudCat(hudTlv(0, hudBe1(1)))));
+        is("np status only accepted", true, e.feed(pkt, 0, pkt.length, 100));
+        is("np status only hidden", false, e.snap(100).active);
+
+        // 제목 표시 창: 제목이 바뀐 뒤 5초, 그리고 곡 길이를 알면 끝나기 5초 전부터
+        NowPlaying tv = new NowPlaying();
+        long t0 = 20000;
+        byte[] tx = npPkt(hudTlv(0, hudCat(hudTlv(1, hudStr("Song X")), hudTlv(4, hudBe32(100000)))),
+            hudTlv(1, hudCat(hudTlv(0, hudBe1(1)), hudTlv(1, hudBe32(1000)))));
+        is("np title window update accepted", true, tv.feed(tx, 0, tx.length, t0));
+        s = tv.snap(t0);
+        is("np title visible at change", true, s.titleVisible(t0));
+        is("np title visible 5s after change", true, s.titleVisible(t0 + NowPlaying.TITLE_AFTER_MS));
+        is("np title hidden after 5s", false, s.titleVisible(t0 + NowPlaying.TITLE_AFTER_MS + 1));
+        // 곡 중간(남은 시간 60초)에는 제목 숨김
+        pkt = npPkt(hudTlv(1, hudCat(hudTlv(1, hudBe32(40000)))));
+        is("np mid elapsed accepted", true, tv.feed(pkt, 0, pkt.length, t0 + 10000));
+        s = tv.snap(t0 + 10000);
+        is("np mid title hidden", false, s.titleVisible(t0 + 10000));
+        // 끝나기 6초 전: 아직 숨김, 5초 전: 표시
+        pkt = npPkt(hudTlv(1, hudCat(hudTlv(1, hudBe32(94000)))));
+        is("np near end 6s accepted", true, tv.feed(pkt, 0, pkt.length, t0 + 20000));
+        is("np 6s before end hidden", false, tv.snap(t0 + 20000).titleVisible(t0 + 20000));
+        pkt = npPkt(hudTlv(1, hudCat(hudTlv(1, hudBe32(95000)))));
+        is("np near end 5s accepted", true, tv.feed(pkt, 0, pkt.length, t0 + 21000));
+        is("np 5s before end shown", true, tv.snap(t0 + 21000).titleVisible(t0 + 21000));
+        is("np 4s before end shown", true, tv.snap(t0 + 21000).titleVisible(t0 + 22000));
+        // 새 곡: 길이를 안 주면 길이 모름 → 바뀐 뒤 5초만
+        pkt = npPkt(hudTlv(0, hudCat(hudTlv(1, hudStr("Song Y")))));
+        is("np next title accepted", true, tv.feed(pkt, 0, pkt.length, t0 + 30000));
+        s = tv.snap(t0 + 30000);
+        is("np next title visible at change", true, s.titleVisible(t0 + 30000));
+        is("np next title visible 5s later", true, s.titleVisible(t0 + 30000 + NowPlaying.TITLE_AFTER_MS));
+        is("np next title hidden after 5s", false, s.titleVisible(t0 + 30000 + NowPlaying.TITLE_AFTER_MS + 1));
+        eq("np next title unknown duration", -1L, s.duration);
+
+        Properties p = new Properties();
+        State st = new State();
+        st.mediaNaviX = 310; st.mediaNaviY = 80; st.mediaCpX = 320; st.mediaCpY = 12;
+        st.save(p);
+        State r = State.load(p);
+        is("state saved media window", "310|80|320|12", p.getProperty("mediawin"));
+        eq("media window reload x", 310, r.mediaNaviX);
+        eq("media window reload y", 80, r.mediaNaviY);
+        eq("media window reload cp x", 320, r.mediaCpX);
+        eq("media window reload cp y", 12, r.mediaCpY);
+        p.setProperty("mediawin", "800|-5|9999|480");
+        r = State.load(p);
+        eq("media window x clamps", 799, r.mediaNaviX);
+        eq("media window y clamps", 0, r.mediaNaviY);
+        eq("media window cp x clamps", 799, r.mediaCpX);
+        eq("media window cp y clamps", 479, r.mediaCpY);
+        p.remove("mediawin");
+        eq("media window default", 416, State.load(p).mediaCpX);
+        eq("media window default y", 52, State.load(p).mediaNaviY);
+    }
+
+
     static void dyno() {
         Dyno d = new Dyno();
         is("dyno rpm 950", 1000, Dyno.rpmBand(950));
@@ -2720,6 +3171,8 @@ public class CoreTest {
         v346();
         v347();
         v349();
+        hud();
+        nowPlaying();
         sniff();
         auto();
         theme();

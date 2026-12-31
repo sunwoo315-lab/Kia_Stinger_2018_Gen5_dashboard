@@ -36,7 +36,7 @@ final class Ui {
     private static final String[] TAB = {"주행", "DPF", "에코", "타이어·배터리", "신호 확인"};
     private static final int ON = 1, OFF = 2, GO = 4, BOLD = 8, BIG = 16;
     private static final String NO_ENGINE = "내비가 엔진 신호를 보내지 않아 OBD 어댑터가 필요합니다 (신호 확인 → 연결)";
-    private static final String VERSION = "3.4.12";
+    private static final String VERSION = "3.5.2";
 
     private final Core core;
     private final Model m;
@@ -1471,9 +1471,10 @@ final class Ui {
     }
 
     /**
-     * 드라이브 모드 이름(스팅어 기준, 0x84FA 상위 니블): 1 COMFORT, 2 ECO, 3 SPORT, 4 CUSTOM, 5 SMART.
-     * 1~5가 아닌 값(0·15 등)이 들어오면 직전 유효값을 유지한다. 한 번도 유효값을 못 받았으면 —.
-     * 칩에는 모드 이름만 쓴다("드라이브 " 접두어 없음).
+     * 드라이브 모드 이름: LGE IVI 0x84FA(GwHuPe00) 바이트7 상위 니블(drivingModeStateNew)의
+     * GwHuPe00.DrivingModeStateNew 값. 0 COMFORT, 1 SPORT, 2 ECO, 3 SPORT+, 4 CUSTOM, 5 SMART,
+     * 6 N MODE, 7 SNOW, 8 ECO+. 그 밖의 값(9~14 예약·고장, 15 무효)은 직전 유효값을 유지한다.
+     * 한 번도 유효값을 못 받았으면 —. 칩에는 모드 이름만 쓴다("드라이브 " 접두어 없음).
      */
     private int f1DriveCode = -1;
 
@@ -1481,18 +1482,20 @@ final class Ui {
         double d = m.shown("drive");
         if (!Double.isNaN(d)) {
             int c = (int) Math.round(d);
-            if (c >= 1 && c <= 5) f1DriveCode = c;
+            if (c >= 0 && c <= 8) f1DriveCode = c;
         }
-        String n;
         switch (f1DriveCode) {
-            case 1: n = "COMFORT"; break;
-            case 2: n = "ECO"; break;
-            case 3: n = "SPORT"; break;
-            case 4: n = "CUSTOM"; break;
-            case 5: n = "SMART"; break;
-            default: n = Gx.NONE; break;
+            case 0: return "COMFORT";
+            case 1: return "SPORT";
+            case 2: return "ECO";
+            case 3: return "SPORT+";
+            case 4: return "CUSTOM";
+            case 5: return "SMART";
+            case 6: return "N MODE";
+            case 7: return "SNOW";
+            case 8: return "ECO+";
+            default: return Gx.NONE;
         }
-        return n;
     }
 
     /** F1 상단 날짜·요일: 2026-12-30 (수). */

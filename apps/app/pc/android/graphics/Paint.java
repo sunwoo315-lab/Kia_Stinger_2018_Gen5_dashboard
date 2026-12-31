@@ -3,7 +3,8 @@ import java.awt.Font;
 import java.awt.font.FontRenderContext;
 public class Paint {
     public static final int ANTI_ALIAS_FLAG = 1, SUBPIXEL_TEXT_FLAG = 128, FILTER_BITMAP_FLAG = 4;
-    public enum Align { LEFT, CENTER, RIGHT } public enum Style { FILL, STROKE }
+    public enum Align { LEFT, CENTER, RIGHT } public enum Style { FILL, STROKE } public enum Cap { BUTT, ROUND, SQUARE } public enum Join { MITER, ROUND, BEVEL }
+    public void setStrokeCap(Cap c) {} public void setStrokeJoin(Join j) {}
     static final FontRenderContext FRC = new FontRenderContext(null, true, true);
     Typeface t = Typeface.DEFAULT; float size = 12, sw; int col; Style st = Style.FILL; boolean fake;
     public Paint(int f) {}
