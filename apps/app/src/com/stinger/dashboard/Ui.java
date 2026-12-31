@@ -53,6 +53,8 @@ final class Ui {
     /** 막대를 부드럽게 움직일 때 쓰는 지난 그리기 시각(ms). 4fps처럼 간격이 바뀌어도 같은 속도를 유지한다. */
     private long barAt;
     private final AutoShow auto = new AutoShow();
+    /** F1 다이노 표시 단위: 마력 PS(false)/HP(true), 토크 Nm(false)/kgf·m(true). 마력·토크 글자를 누르면 바뀐다. */
+    private boolean f1DynoHp, f1DynoTorqueKgf;
     private final RpmTone tone = new RpmTone();
 
     private static final class Hit {
@@ -167,6 +169,12 @@ final class Ui {
         if (k.equals("grp")) {
             grp = Integer.parseInt(v);
             saved = note = "";
+            return;
+        }
+        // 다이노 단위 전환은 표시만 바꾸므로 주행 중에도 누를 수 있다.
+        if (k.equals("dyno")) {
+            if ("hp".equals(v)) f1DynoHp = !f1DynoHp;
+            else if ("kgf".equals(v)) f1DynoTorqueKgf = !f1DynoTorqueKgf;
             return;
         }
         if (!m.parked()) return;
@@ -893,22 +901,30 @@ final class Ui {
         f1SmallTile(16 + 2 * (tw + 6), 252, tw, 64, "흡기온/외기온", f1IoText(), "°C", F1_CYAN);
         g.rect(16, 322, 252, 97, 12, F1_PANEL);
         g.frame(16, 322, 252, 97, 12, F1_EDGE);
-        g.text("DPF 잔량", 78, 338, 11, F1_DIM, false, Gx.CENTER, 108);
-        g.val(m.text("soot"), "g", 78, 360, 18, 11, sootCol(), Gx.CENTER, 108);
-        g.text("온도", 204, 338, 11, F1_DIM, false, Gx.CENTER, 108);
-        g.val(m.text("dt"), "°C", 204, 360, 18, 11, F1_INK, Gx.CENTER, 108);
-        g.text("재생 후 주행", 78, 384, 11, F1_DIM, false, Gx.CENTER, 108);
-        g.val(m.text("km"), "km", 78, 406, 18, 11, F1_GREEN, Gx.CENTER, 108);
-        g.text("DPF 황", 204, 384, 11, F1_DIM, false, Gx.CENTER, 108);
-        g.val(m.text("sulfur"), "mg", 204, 406, 18, 11, F1_DIM, Gx.CENTER, 108);
-        // 오른쪽 아래: 주행정보 2×2 + 타이어 2×2
+        // DPF 2행 3열: 잔량 · DPF 온도(22E0F1 d32) · DPF 전단(22ED03 d38) / 재생 후 주행 · 황 · 차압
+        float dc1 = 58, dc2 = 142, dc3 = 226;
+        g.text("DPF 잔량", dc1, 338, 11, F1_DIM, false, Gx.CENTER, 76);
+        g.val(m.text("soot"), "g", dc1, 360, 18, 11, sootCol(), Gx.CENTER, 76);
+        g.text("온도", dc2, 338, 11, F1_DIM, false, Gx.CENTER, 76);
+        g.val(m.text("dt"), "°C", dc2, 360, 18, 11, F1_INK, Gx.CENTER, 76);
+        g.text("DPF 전단", dc3, 338, 11, F1_DIM, false, Gx.CENTER, 76);
+        g.val(f1DpfFront(), "°C", dc3, 360, 18, 11, F1_AMBER, Gx.CENTER, 76);
+        g.text("재생 후 주행", dc1, 384, 11, F1_DIM, false, Gx.CENTER, 76);
+        g.val(m.text("km"), "km", dc1, 406, 18, 11, F1_GREEN, Gx.CENTER, 76);
+        g.text("DPF 황", dc2, 384, 11, F1_DIM, false, Gx.CENTER, 76);
+        g.val(m.text("sulfur"), "mg", dc2, 406, 18, 11, F1_DIM, Gx.CENTER, 76);
+        g.text("차압", dc3, 384, 11, F1_DIM, false, Gx.CENTER, 76);
+        g.val(m.text("dp"), "hPa", dc3, 406, 18, 11, f1DpCol(), Gx.CENTER, 76);
+        // 오른쪽 아래: 주행정보 2행 3열 + 타이어 2×2
         g.rect(532, 252, 252, 64, 10, F1_PANEL);
         g.frame(532, 252, 252, 64, 10, F1_EDGE);
-        float rl = 548, rlm = 658, rr = 666, rrm = 776;
-        f1TripRow(rl, 276, rlm - rl, "주행거리", m.text("dist"), "km");
-        f1TripRow(rr, 276, rrm - rr, "평균연비", m.text("eco"), "km/L");
-        f1TripRow(rl, 304, rlm - rl, "주행시간", m.text("time"), null);
-        f1TripRow(rr, 304, rrm - rr, "소모연료량", m.text("used"), "L");
+        float tc1 = 574, tc2 = 658, tc3 = 742;
+        f1TripCell(tc1, 266, "주행거리", m.text("dist"), "km");
+        f1TripCell(tc2, 266, "평균연비", m.text("eco"), "km/L");
+        f1TripCell(tc3, 266, "남은연료", m.text("left"), "L");
+        f1TripCell(tc1, 295, "주행시간", m.text("time"), null);
+        f1TripCell(tc2, 295, "소모연료량", m.text("used"), "L");
+        f1TripCell(tc3, 295, "주행가능거리", m.text("dte"), "km");
         g.rect(532, 322, 252, 97, 12, F1_PANEL);
         g.frame(532, 322, 252, 97, 12, F1_EDGE);
         g.text("타이어", 544, 340, 12, F1_DIM, true, Gx.LEFT, 50);
@@ -933,15 +949,35 @@ final class Ui {
         g.val(v, unit, x + w / 2, y + 53, 22, 12, col, Gx.CENTER, w - 12);
     }
 
-    /** GEAR 박스(276,54,248×90): 왼쪽에 기어 값 크게, 오른쪽은 두 줄 — 윗줄 `락업 ON`, 아랫줄 `순간분사량 100 cc/m`. */
+    /**
+     * GEAR 박스(276,54,248×90): 왼쪽 기어 값 크게, 오른쪽 위 `락업 ON`, 아래 두 칸 —
+     * 왼쪽 `순간분사량`(라벨 위 / 100 cc/m 아래), 오른쪽 `순간 토크`(라벨 위 / ctq Nm 아래).
+     */
     private void f1GearBox() {
         g.rect(276, 54, 248, 90, 12, F1_PANEL);
         g.frame(276, 54, 248, 90, 12, F1_EDGE);
         boolean hasGear = m.gear() != null;
         g.text(hasGear ? m.gear() : Gx.NONE, 338, 132, hasGear ? 70 : 42, hasGear ? F1_RED : F1_DIM, true, Gx.CENTER, 120);
         boolean lockOn = m.shown("lock") > .5;
-        f1GearLine(462, 85, "락업", 12, vtxt("lock"), 22, null, 0, lockOn ? F1_GREEN : F1_DIM, 116);
-        f1GearLine(462, 128, "순간분사량", 10, f1CcNum(), 15, "cc/m", 9, F1_INK, 116);
+        f1GearLine(462, 74, "락업", 10, vtxt("lock"), 17, null, 0, lockOn ? F1_GREEN : F1_DIM, 116);
+        g.text("순간분사량", 430, 103, 9, F1_DIM, false, Gx.CENTER, 58);
+        g.val(f1CcNum(), "cc/m", 430, 131, 14, 9, F1_INK, Gx.CENTER, 58);
+        g.text("순간 토크", 492, 103, 9, F1_DIM, false, Gx.CENTER, 58);
+        g.val(m.text("ctq"), "Nm", 492, 131, 14, 9, F1_AMBER, Gx.CENTER, 58);
+    }
+
+    /** 22ED03 d[38] DPF 전단 배기온(°C = raw×4.7098+99). 최근 135초 안 응답만(요청 주기 120초). */
+    private String f1DpfFront() {
+        Model.Frame f = m.frame(Obd.SINCE);
+        if (f == null || f.d == null || f.d.length <= 38) return null;
+        if (m.now - f.t > 135000) return null;
+        return Fmt.dec((f.d[38] & 255) * 4.7098 + 99, 0);
+    }
+
+    /** DPF 차압 색: 50 이상 빨강, 25 이상 노랑, 그 밖 시안(없으면 회색). */
+    private int f1DpCol() {
+        double v = m.shown("dp");
+        return Double.isNaN(v) ? F1_DIM : v >= 50 ? F1_RED : v >= 25 ? F1_AMBER : F1_CYAN;
     }
 
     /**
@@ -1110,34 +1146,45 @@ final class Ui {
     }
 
     /**
-     * F1 3번 페이지: 다이노그래프. x = 회전수 1000~4500 rpm(500 단위 눈금), 왼쪽 y = 마력(PS), 오른쪽 y = 토크(Nm).
+     * F1 3번 페이지: 다이노그래프. x = 회전수 1000~4500 rpm(500 단위 눈금), 왼쪽 y = 마력(PS/HP), 오른쪽 y = 토크(Nm/kgf·m).
      * 이번 달 누적 버킷(core.dyno, 36 rpm 밴드 × 3 부하 밴드) 중 hit_count >= Dyno.MIN_HITS(3)인 셀만 그린다.
-     * 부하 3종을 색으로 구분해 동시에 그린다: L1 파랑 · L2 초록 · L3 빨강.
-     * 마력은 실선(왼쪽 PS), 토크는 점선(오른쪽 Nm)으로 구분한다. 점은 셀 평균, 최대값·동그라미는 셀 최대값.
+     * 부하 3종 색: L1 파랑 · L2 초록 · L3 빨강. 마력=실선, 토크=점선.
+     * 위쪽 마력·토크 글자를 누르면 각각 PS↔HP, Nm↔kgf·m 로 바뀐다.
      */
     private void f1Dyno() {
         f1Top("F1", f1ClockText());
         long now = SystemClock.elapsedRealtime();
         f1Samples(now);
         Dyno dy = core.dyno;
+        boolean hp = f1DynoHp, kgf = f1DynoTorqueKgf;
+        float pFactor = hp ? 0.9863201f : 1f;
+        float tFactor = kgf ? (1f / 9.80665f) : 1f;
+        String pUnit = hp ? "HP" : "PS", tUnit = kgf ? "kgf·m" : "Nm";
         float maxP = Float.NaN, maxT = Float.NaN, rpmP = 0, rpmT = 0;
         int maxPlb = 0, maxTlb = 0;
         for (int ri = 0; ri < Dyno.RPM_BANDS; ri++) {
             int rpm = Dyno.RPM_FIRST + ri * Dyno.RPM_STEP;
             for (int lb = 0; lb < Dyno.LOAD_BANDS; lb++) {
                 if (dy.hits(ri, lb) < Dyno.MIN_HITS) continue;
-                double tm = dy.torqueMax(ri, lb), pm = dy.hpMax(ri, lb);
+                double tm = dy.torqueMax(ri, lb) * tFactor, pm = dy.hpMax(ri, lb) * pFactor;
                 if (Float.isNaN(maxT) || tm > maxT) { maxT = (float) tm; rpmT = rpm; maxTlb = lb; }
                 if (Float.isNaN(maxP) || pm > maxP) { maxP = (float) pm; rpmP = rpm; maxPlb = lb; }
             }
         }
-        float hiT = f1NiceHi(maxT, 100f, 100f, 600f), hiP = f1NiceHi(maxP, 50f, 50f, 300f);
+        float hiP = f1NiceHi(maxP, 50f, 50f, 300f);
+        float hiT;
+        if (kgf) {
+            hiT = Float.isNaN(maxT) || maxT < 25f ? 25f : Math.min(150f, (float) Math.ceil(maxT / 25f) * 25f);
+        } else {
+            hiT = f1NiceHi(maxT, 100f, 100f, 600f);
+        }
         float x = 16, y = 54, w = 768, h = 362;
         g.rect(x, y, w, h, 12, F1_PANEL);
         g.frame(x, y, w, h, 12, F1_EDGE);
-        // 왼쪽 위: 실선 스와치 = 마력(PS), 오른쪽 위: 점선 스와치 = 토크(Nm), 가운데: L1/L2/L3 색 + 달 누적
+        // 왼쪽 위: 실선 스와치 + 마력(터치로 PS↔HP), 오른쪽 위: 점선 스와치 + 토크(터치로 Nm↔kgf·m)
         g.rect(x + 16, y + 16, 18, 2.5f, 1, F1_CYAN);
-        g.text("실선 = 마력 (PS)", x + 40, y + 22, 13, F1_CYAN, true, Gx.LEFT, 140);
+        g.text("마력 (" + pUnit + ")", x + 40, y + 22, 13, F1_CYAN, true, Gx.LEFT, 140);
+        spot(x + 12, y + 6, 150, 28, "dyno:hp");
         String month = core.dynoLog.month();
         String tail = (month == null ? "" : month + " ") + "누적";
         String[] loadNames = {"L1", "L2", "L3"};
@@ -1153,21 +1200,22 @@ final class Ui {
             cxp += 8 + 3 + lws[lb] + 9;
         }
         g.text(tail, cxp + 5, y + 22, 12, F1_DIM, false, Gx.LEFT, 120);
-        float rw = g.width("점선 = 토크 (Nm)", 13, true);
+        String tHead = "토크 (" + tUnit + ")";
+        float rw = g.width(tHead, 13, true);
         float rtx = x + w - 16 - rw;
-        g.text("점선 = 토크 (Nm)", rtx, y + 22, 13, F1_AMBER, true, Gx.LEFT, 140);
+        g.text(tHead, rtx, y + 22, 13, F1_AMBER, true, Gx.LEFT, 140);
         Path dsw = new Path();
         f1DashSegment(dsw, rtx - 26, y + 17.2f, rtx - 8, y + 17.2f, 5f, 3f);
         g.path(dsw, 2.2f, F1_AMBER);
+        spot(rtx - 30, y + 6, rw + 34, 28, "dyno:kgf");
         if (Float.isNaN(maxT)) {
-            g.text("최대 마력 — · 최대 토크 —", x + 16, y + 52, 15, F1_DIM, false, Gx.LEFT, 720);
+            g.text("최대 마력 —", x + 16, y + 52, 15, F1_CYAN, true, Gx.LEFT, 360);
+            g.text("최대 토크 —", x + w - 16, y + 52, 15, F1_AMBER, true, Gx.RIGHT, 360);
         } else {
-            // 최대 마력·최대 토크 한 줄
-            float lx = x + 16, ly = y + 52;
-            String sp = "최대 마력 " + Fmt.dec(maxP, 0) + " PS @ " + Fmt.dec(rpmP, 0) + " rpm";
-            float w1 = g.text(sp, lx, ly, 15, F1_CYAN, true, Gx.LEFT, 520);
-            float ws = g.text(" · ", lx + w1, ly, 15, F1_DIM, false, Gx.LEFT, 40);
-            g.text("최대 토크 " + Fmt.dec(maxT, 0) + " Nm @ " + Fmt.dec(rpmT, 0) + " rpm", lx + w1 + ws, ly, 15, F1_AMBER, true, Gx.LEFT, 520);
+            String sp = "최대 마력 " + Fmt.dec(maxP, 0) + " " + pUnit + " @ " + Fmt.dec(rpmP, 0) + " rpm";
+            String st = "최대 토크 " + Fmt.dec(maxT, kgf ? 1 : 0) + " " + tUnit + " @ " + Fmt.dec(rpmT, 0) + " rpm";
+            g.text(sp, x + 16, y + 52, 15, F1_CYAN, true, Gx.LEFT, 360);
+            g.text(st, x + w - 16, y + 52, 15, F1_AMBER, true, Gx.RIGHT, 360);
         }
         // 그래프 영역: 왼쪽 마력 눈금 52, 오른쪽 토크 눈금 52, 위 최대값 한 줄 62, 아래 x축 28
         float px0 = x + 52, pw = w - 104, py0 = y + 62, ph = h - 62 - 28;
@@ -1192,8 +1240,8 @@ final class Ui {
             for (int ri = 0; ri < Dyno.RPM_BANDS; ri++) {
                 if (dy.hits(ri, lb) < Dyno.MIN_HITS) continue;
                 float px = dynoX(px0, pw, Dyno.RPM_FIRST + ri * Dyno.RPM_STEP);
-                float yt = py1 - ph * Math.min(1f, Math.max(0f, (float) dy.torqueAvg(ri, lb) / hiT));
-                float yp = py1 - ph * Math.min(1f, Math.max(0f, (float) dy.hpAvg(ri, lb) / hiP));
+                float yt = py1 - ph * Math.min(1f, Math.max(0f, (float) dy.torqueAvg(ri, lb) * tFactor / hiT));
+                float yp = py1 - ph * Math.min(1f, Math.max(0f, (float) dy.hpAvg(ri, lb) * pFactor / hiP));
                 if (!started) {
                     solid[lb].moveTo(px, yp);
                     started = true;
@@ -1217,8 +1265,8 @@ final class Ui {
             for (int ri = 0; ri < Dyno.RPM_BANDS; ri++) {
                 if (dy.hits(ri, lb) < Dyno.MIN_HITS) continue;
                 float px = dynoX(px0, pw, Dyno.RPM_FIRST + ri * Dyno.RPM_STEP);
-                float yt = py1 - ph * Math.min(1f, Math.max(0f, (float) dy.torqueAvg(ri, lb) / hiT));
-                float yp = py1 - ph * Math.min(1f, Math.max(0f, (float) dy.hpAvg(ri, lb) / hiP));
+                float yt = py1 - ph * Math.min(1f, Math.max(0f, (float) dy.torqueAvg(ri, lb) * tFactor / hiT));
+                float yp = py1 - ph * Math.min(1f, Math.max(0f, (float) dy.hpAvg(ri, lb) * pFactor / hiP));
                 g.rect(px - 1.8f, yp - 1.8f, 3.6f, 3.6f, 0, col);
                 g.rect(px - 1.8f, yt - 1.8f, 3.6f, 3.6f, 0, col);
             }
@@ -1237,8 +1285,8 @@ final class Ui {
         if (lri >= 0 && llb >= 0 && dy.hits(lri, llb) >= Dyno.MIN_HITS
             && now - dy.lastAt() <= Dyno.LIVE_HOLD_MS && ((now / 500L) & 1L) == 0) {
             float px = dynoX(px0, pw, Dyno.RPM_FIRST + lri * Dyno.RPM_STEP);
-            float yt = py1 - ph * Math.min(1f, Math.max(0f, (float) dy.torqueAvg(lri, llb) / hiT));
-            float yp = py1 - ph * Math.min(1f, Math.max(0f, (float) dy.hpAvg(lri, llb) / hiP));
+            float yt = py1 - ph * Math.min(1f, Math.max(0f, (float) dy.torqueAvg(lri, llb) * tFactor / hiT));
+            float yp = py1 - ph * Math.min(1f, Math.max(0f, (float) dy.hpAvg(lri, llb) * pFactor / hiP));
             f1DynoRing(px, yp, F1_INK);
             f1DynoRing(px, yt, F1_INK);
         }
@@ -1639,6 +1687,12 @@ final class Ui {
         float xr = x + wl + 4, wr = w - wl - 4;
         f1TripRow(xr, y + 25, wr, "평균연비", m.text("eco"), "km/L");
         f1TripRow(xr, y + 51, wr, "소모연료량", m.text("used"), "L");
+    }
+
+    /** 주행정보 3×2 칸 하나: 작은 라벨(위) + 값·단위(아래), 가운데 정렬. */
+    private void f1TripCell(float cx, float labelY, String label, String v, String unit) {
+        g.text(label, cx, labelY, 9, F1_DIM, false, Gx.CENTER, 78);
+        g.val(v, unit, cx, labelY + 14, 13, 9, F1_GREEN, Gx.CENTER, 78);
     }
 
     private void f1TripRow(float x, float cy, float w, String label, String v, String unit) {

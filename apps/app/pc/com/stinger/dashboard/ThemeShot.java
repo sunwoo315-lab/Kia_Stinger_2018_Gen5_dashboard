@@ -200,15 +200,16 @@ public final class ThemeShot {
         ok("f1 F1 button goes to page 3 (dyno)", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_DYNO)));
         core().dyno.clear();
         draw("t_f1_p3_dyno");
-        ok("f1 dyno page has axes", shows("실선 = 마력 (PS)") && shows("점선 = 토크 (Nm)") && shows("누적"));
+        ok("f1 dyno page has axes", shows("마력 (PS)") && shows("토크 (Nm)") && shows("누적"));
         ok("f1 dyno no bottom bar", !shows("DYNOGRAPH") && !shows("엔진 부하"));
+        ok("f1 dyno no line style words", !shows("실선") && !shows("점선"));
         ok("f1 dyno page has rpm ticks 1000..4500", shows("1000") && shows("1500") && shows("3000") && shows("4500") && !shows("6000"));
-        ok("f1 dyno no data yet shows dashes", shows("최대 마력 — · 최대 토크 —"));
+        ok("f1 dyno no data yet shows dashes", shows("최대 마력 —") && shows("최대 토크 —"));
         // 버킷: 2000 rpm/L3(고부하) 590 Nm 2번은 아직 안 보이고(<3), 3번째에 보인다. 3000 rpm/L2 450 Nm 3번.
         com.stinger.dashboard.core.Dyno dy = core().dyno;
         for (int i = 0; i < 2; i++) dy.add(2000, 90, 590, Ui.f1Hp(590, 2000), 1000 + i * 2000, "D5");
         draw("t_f1_p3_dyno_lowhits");
-        ok("f1 dyno ignores <3 hits", shows("최대 마력 — · 최대 토크 —"));
+        ok("f1 dyno ignores <3 hits", shows("최대 마력 —") && shows("최대 토크 —"));
         dy.add(2000, 90, 590, Ui.f1Hp(590, 2000), 5000, "D5");
         for (int i = 0; i < 3; i++) dy.add(3000, 60, 450, Ui.f1Hp(450, 3000), 7000 + i * 2000, "D5");
         // 부하 3종을 한 화면에: L3(빨강) 2500, L2(초록) 2000·2500, L1(파랑) 1500·2000·2500 rpm 을 각 3적중
@@ -228,6 +229,25 @@ public final class ThemeShot {
         ok("f1 dyno buckets 36x3", dy.cells() == 108 && com.stinger.dashboard.core.Dyno.RPM_BANDS == 36 && com.stinger.dashboard.core.Dyno.LOAD_BANDS == 3);
         ok("f1 dyno cell hits", dy.hits(10, 2) == 3 && dy.hits(20, 1) == 3 && dy.hits(15, 2) == 3 && dy.hits(5, 0) == 3 && dy.hits(10, 1) == 3 && dy.totalHits() == 24);
         ok("f1 dyno load legend", hasText("L1") && hasText("L2") && hasText("L3"));
+        // 최대 마력은 왼쪽, 최대 토크는 오른쪽 정렬
+        Canvas td = draw(null);
+        Canvas.T mp = null, mt = null;
+        for (Canvas.T t : td.texts) {
+            if (t.s.startsWith("최대 마력 192 PS")) mp = t;
+            if (t.s.startsWith("최대 토크 590 Nm")) mt = t;
+        }
+        ok("f1 dyno max power left, torque right", mp != null && mt != null && mp.r.getMinX() < 300 && mt.r.getMaxX() > 700);
+        // 마력 글자 터치 → PS↔HP, 토크 글자 터치 → Nm↔kgf·m
+        ok("f1 dyno unit hit areas", ui().has("dyno:hp") && ui().has("dyno:kgf"));
+        tap("dyno:hp");
+        draw("t_f1_p3_dyno_hp");
+        ok("f1 dyno HP header/max", shows("마력 (HP)") && shows("최대 마력 190 HP @ 3000 rpm") && shows("토크 (Nm)"));
+        tap("dyno:hp");
+        tap("dyno:kgf");
+        draw("t_f1_p3_dyno_kgf");
+        ok("f1 dyno kgf header/max", shows("토크 (kgf·m)") && shows("최대 토크 60.2 kgf·m @ 2000 rpm") && shows("마력 (PS)"));
+        tap("dyno:kgf");
+        ok("f1 dyno units back", shows("마력 (PS)") && shows("토크 (Nm)"));
         ok("f1 trace buffers small", Ui.F1_TR_N * 4 * 4 < 7000);
         // F1 버튼으로 다시 1번(게이지)로(3→1)
         tap("tab:" + Theme.PAGE_F1_DRIVE);
@@ -280,12 +300,19 @@ public final class ThemeShot {
             if (ts.equals("흡기온/외기온")) iIO = i;
             if (ts.equals("BOOST")) iBoost = i;
             if (ts.equals("공기량")) iMaf = i;
-            if (ts.equals("차압")) iDp = i;
+            if (ts.equals("차압") && iDp < 0) iDp = i;
             if (ts.equals("배터리")) iBat = i;
         }
         ok("f1 tile order", iAtf >= 0 && iCool > iAtf && iIO > iCool);
         ok("f1 center graph order", iBoost >= 0 && iMaf > iBoost && iDp > iMaf && iBat > iDp);
         ok("f1 boost in center (BOOST card)", shows("BOOST"));
+        ok("f1 gear injection and torque 2 rows", shows("순간분사량") && shows("순간 토크"));
+        ok("f1 dpf 2x3 and trip 2x3", shows("DPF 전단") && shows("남은연료") && shows("주행가능거리") && shows("차압"));
+        byte[] since = new byte[40];
+        since[38] = (byte) 50; // 50*4.7098+99 = 334.49 -> 334
+        core().model.frame(com.stinger.dashboard.core.Obd.SINCE, since, Loop.now);
+        draw("t_f1_dpf_front");
+        ok("f1 dpf front d38 value", shows("334"));
 
         // ---- F1 가변 눈금 규칙(단위 시험): RPM 3000부터 200, SPEED 100부터 20, BOOST 0.5부터 0.1, 갱신주기 1분
         Ui.F1Scale sc = new Ui.F1Scale(3000, 200, 5000);
@@ -429,7 +456,7 @@ public final class ThemeShot {
         boolean hasPosLabel = false;
         for (Canvas.T t : tb.texts) {
             if (t.s.equals("DPF 잔량") || t.s.endsWith("DPF 잔량 · 확인 전")) cDpf = t;
-            if (t.s.equals("차압")) cDp = t;
+            if (t.s.equals("차압") && cDp == null) cDp = t;
             if (t.s.equals("타이어")) cTp = t;
             if (t.s.equals("배터리")) cBat = t;
             if (t.s.equals("앞왼") || t.s.equals("앞오른") || t.s.equals("뒤왼") || t.s.equals("뒤오른")) hasPosLabel = true;
