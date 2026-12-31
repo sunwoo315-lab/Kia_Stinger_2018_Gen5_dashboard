@@ -173,8 +173,9 @@ public final class Items {
                 num("bc", "배터리 용량", "Ah", 0, 0, 200, false, Src.obd(bat, 20, Src.U8, 1, 0)),
                 num("baro", "대기압", "hPa", 0, 600, 1100, false, Src.obd(baroStd, 0, Src.U8, 10, 0), Src.obd(baro, 9, Src.U8, 13.72549, 0), Src.at(0x545, 0, Src.HI5, 14.3076, 611.92)),
                 num("out", "외기온", "°C", 0, -40, 85, false, Src.at(0x84D5, 0, Src.U8, 1, -40)),
-                // 드라이브 모드: 내비로 들어오는 0x84FA(GwHuPe00)의 모드 코드. 바이트7 상위 니블(drivingModeStateNew).
-                // 실차에서 모드를 바꿔 가며 코드↔이름(컴포트·스포츠·스마트·에코·커스텀)을 확정해야 한다. 미검증.
+                // 드라이브 모드: 내비로 들어오는 0x84FA(GwHuPe00) 바이트7 상위 니블(drivingModeStateNew).
+                // LGE IVI GwHuPe00$DrivingModeStateNew 값: 0 COMFORT, 1 SPORT, 2 ECO, 3 SPORT+, 4 CUSTOM,
+                // 5 SMART, 6 N MODE, 7 SNOW, 8 ECO+, 14 MODEFAIL, 15 INVALID. (이 차는 0/1/2/4/5가 온다.)
                 num("drive", "드라이브 모드", "", 0, 0, 15, false, Src.at(0x84FA, 7, Src.HI4, 1, 0))
             },
             {

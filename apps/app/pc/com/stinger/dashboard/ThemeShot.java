@@ -275,22 +275,32 @@ public final class ThemeShot {
         ok("f1 lock text", shows("락업") && shows("ON"));
         ok("f1 cc/min text", shows("cc/m") && shows("순간분사량"));
         ok("f1 drive mode chip", shows("SMART") && !shows("드라이브"));
-        // 스팅어 드라이브 모드 이름(0x84FA 상위 니블): 1 COMFORT, 2 ECO, 3 SPORT, 4 CUSTOM, 5 SMART
-        String[] dn = {"", "COMFORT", "ECO", "SPORT", "CUSTOM", "SMART"};
+        // LGE IVI GwHuPe00$DrivingModeStateNew: 0 COMFORT, 1 SPORT, 2 ECO, 3 SPORT+, 4 CUSTOM, 5 SMART,
+        // 6 N MODE, 7 SNOW, 8 ECO+ (이 차 로그엔 0/1/2/4/5만 온다)
+        String[] dn = {"COMFORT", "SPORT", "ECO", "SPORT+", "CUSTOM", "SMART", "N MODE", "SNOW", "ECO+"};
         boolean allNames = true;
-        for (int code = 1; code <= 5; code++) {
+        for (int code = 0; code <= 8; code++) {
             byte[] f = new byte[8];
             f[7] = (byte) (code << 4);
             core().model.frame(0x84FA, f, Loop.now);
             if (!hasText(dn[code]) || shows("드라이브")) { allNames = false; System.out.println("DRIVE NAME FAIL code " + code); }
         }
         ok("f1 drive mode names", allNames);
-        // 1~5가 아닌 값(0, 15)이 들어오면 직전 유효값(SMART) 유지
-        core().model.frame(0x84FA, new byte[] {0, 0, 0, 0, 0, 0, 1, 0x00}, Loop.now);
-        ok("f1 drive keeps previous on code 0", hasText("SMART") && !shows("드라이브"));
+        // 예약(9)·고장(14)·무효(15)는 직전 유효값 유지 (방금 8번 ECO+ 였다가 SMART 로 돌린 뒤 확인)
+        core().model.frame(0x84FA, new byte[] {0, 0, 0, 0, 0, 0, 1, 0x50}, Loop.now);
+        ok("f1 drive code 5 is SMART", hasText("SMART") && !shows("드라이브"));
+        core().model.frame(0x84FA, new byte[] {0, 0, 0, 0, 0, 0, 1, (byte) 0x90}, Loop.now);
+        ok("f1 drive keeps previous on code 9", hasText("SMART") && !shows("드라이브"));
+        core().model.frame(0x84FA, new byte[] {0, 0, 0, 0, 0, 0, 1, (byte) 0xE0}, Loop.now);
+        ok("f1 drive keeps previous on code 14", hasText("SMART") && !shows("드라이브"));
         core().model.frame(0x84FA, new byte[] {0, 0, 0, 0, 0, 0, 1, (byte) 0xF0}, Loop.now);
         ok("f1 drive keeps previous on code 15", hasText("SMART") && !shows("드라이브"));
         ok("f1 drive no numeric fallback", !hasText("15") && !shows("드라이브"));
+        // 0 COMFORT, 1 SPORT 확인 (v3.5.1 이전에는 0을 무효로 보고 1을 COMFORT 로 잘못 표시했다)
+        core().model.frame(0x84FA, new byte[] {0, 0, 0, 0, 0, 0, 1, 0x00}, Loop.now);
+        ok("f1 drive code 0 is COMFORT", hasText("COMFORT") && !shows("드라이브"));
+        core().model.frame(0x84FA, new byte[] {0, 0, 0, 0, 0, 0, 1, 0x10}, Loop.now);
+        ok("f1 drive code 1 is SPORT", hasText("SPORT") && !shows("드라이브"));
         core().model.frame(0x84FA, new byte[] {0, 0, 0, 0, 0, 0, 1, 0x50}, Loop.now);
         ok("f1 clock in top (HH:mm)", shows("SPEED") && shows("락업"));
         // 타일 순서: 미션오일 -> 냉각수 -> 흡기/외기 (왼쪽 작은 타일 3개), 가운데 그래프 BOOST -> 공기량 -> 차압 -> 배터리

@@ -41,6 +41,10 @@ public final class State {
 
     // 작은 창 위치
     public int naviX = 604, naviY = 350, cpX = 604, cpY = 396;
+    // 경로 안내 HUD 창 위치 (내비 / CarPlay·미러링): 상단 표시줄 바로 아래, 왼쪽
+    public int hudNaviX = 16, hudNaviY = 52, hudCpX = 16, hudCpY = 8;
+    // 노래 정보 창 위치 (내비 / CarPlay·미러링): 상단 표시줄 바로 아래, 오른쪽
+    public int mediaNaviX = 416, mediaNaviY = 52, mediaCpX = 416, mediaCpY = 8;
 
     /** 고른 OBD 어댑터의 블루투스 MAC 주소. 비어 있으면 쓰지 않는다. */
     public String obdMac = "";
@@ -60,6 +64,8 @@ public final class State {
         p.setProperty("sniffraw", "" + sniffRaw);
         p.setProperty("theme", theme == null ? Theme.ANALYZE : theme);
         p.setProperty("window", naviX + "|" + naviY + "|" + cpX + "|" + cpY);
+        p.setProperty("hudwin", hudNaviX + "|" + hudNaviY + "|" + hudCpX + "|" + hudCpY);
+        p.setProperty("mediawin", mediaNaviX + "|" + mediaNaviY + "|" + mediaCpX + "|" + mediaCpY);
         p.setProperty("obd", obdMac == null ? "" : obdMac);
         p.setProperty("obdusb", obdUsb == null ? "" : obdUsb);
     }
@@ -146,6 +152,30 @@ public final class State {
             s.naviY = v[1];
             s.cpX = v[2];
             s.cpY = v[3];
+        } catch (RuntimeException e) {
+            // 처음 값으로 둔다
+        }
+        try {
+            String[] a = part(p, "hudwin", 4);
+            int[] v = new int[4];
+            int[] hi = {799, 479, 799, 479};
+            for (int i = 0; i < 4; i++) v[i] = Cfg.clamp(Integer.parseInt(a[i]), 0, hi[i]);
+            s.hudNaviX = v[0];
+            s.hudNaviY = v[1];
+            s.hudCpX = v[2];
+            s.hudCpY = v[3];
+        } catch (RuntimeException e) {
+            // 처음 값으로 둔다
+        }
+        try {
+            String[] a = part(p, "mediawin", 4);
+            int[] v = new int[4];
+            int[] hi = {799, 479, 799, 479};
+            for (int i = 0; i < 4; i++) v[i] = Cfg.clamp(Integer.parseInt(a[i]), 0, hi[i]);
+            s.mediaNaviX = v[0];
+            s.mediaNaviY = v[1];
+            s.mediaCpX = v[2];
+            s.mediaCpY = v[3];
         } catch (RuntimeException e) {
             // 처음 값으로 둔다
         }
