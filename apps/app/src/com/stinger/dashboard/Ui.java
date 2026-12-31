@@ -1187,17 +1187,22 @@ final class Ui {
         spot(x + 12, y + 6, 150, 28, "dyno:hp");
         String month = core.dynoLog.month();
         String tail = (month == null ? "" : month + " ") + "누적";
-        String[] loadNames = {"L1", "L2", "L3"};
-        float lw1 = g.width(loadNames[0], 11, true), lw2 = g.width(loadNames[1], 11, true), lw3 = g.width(loadNames[2], 11, true);
-        float items = 3 * 8 + 3 * 3 + lw1 + lw2 + lw3 + 2 * 9;
+        String loadTitle = "부하량 :";
+        String[] loadNames = {"저", "중", "고"};
+        float tw0 = g.width(loadTitle, 11, false) + 8;
+        float lw1 = g.width(loadNames[0], 12, true), lw2 = g.width(loadNames[1], 12, true), lw3 = g.width(loadNames[2], 12, true);
+        float items = 3 * 9 + 3 * 4 + lw1 + lw2 + lw3 + 2 * 9;
         float tailW = g.width(tail, 12, false);
-        float cx0 = x + w / 2 - (items + 14 + tailW) / 2;
-        float[] lws = {lw1, lw2, lw3};
+        float cx0 = x + w / 2 - (tw0 + items + 14 + tailW) / 2;
         float cxp = cx0;
+        g.text(loadTitle, cxp, y + 22, 11, F1_DIM, false, Gx.LEFT, 60);
+        cxp += tw0;
+        float[] lws = {lw1, lw2, lw3};
         for (int lb = 0; lb < 3; lb++) {
-            g.rect(cxp, y + 14.5f, 8, 8, 2, f1DynoColor(lb));
-            g.text(loadNames[lb], cxp + 11, y + 22, 11, F1_INK, true, Gx.LEFT, 30);
-            cxp += 8 + 3 + lws[lb] + 9;
+            int col = f1DynoColor(lb);
+            g.rect(cxp, y + 13.5f, 9, 9, 2, col);
+            g.text(loadNames[lb], cxp + 12, y + 22, 12, col, true, Gx.LEFT, 30);
+            cxp += 9 + 4 + lws[lb] + 9;
         }
         g.text(tail, cxp + 5, y + 22, 12, F1_DIM, false, Gx.LEFT, 120);
         String tHead = "토크 (" + tUnit + ")";

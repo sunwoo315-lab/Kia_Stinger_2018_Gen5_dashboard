@@ -228,7 +228,7 @@ public final class ThemeShot {
         ok("f1 hp formula", Math.abs(Ui.f1Hp(450, 3000) - 192.2f) < 0.2f);
         ok("f1 dyno buckets 36x3", dy.cells() == 108 && com.stinger.dashboard.core.Dyno.RPM_BANDS == 36 && com.stinger.dashboard.core.Dyno.LOAD_BANDS == 3);
         ok("f1 dyno cell hits", dy.hits(10, 2) == 3 && dy.hits(20, 1) == 3 && dy.hits(15, 2) == 3 && dy.hits(5, 0) == 3 && dy.hits(10, 1) == 3 && dy.totalHits() == 24);
-        ok("f1 dyno load legend", hasText("L1") && hasText("L2") && hasText("L3"));
+        ok("f1 dyno load legend", hasText("부하량 :") && hasText("저") && hasText("중") && hasText("고") && !hasText("L1") && !hasText("L2") && !hasText("L3"));
         // 최대 마력은 왼쪽, 최대 토크는 오른쪽 정렬
         Canvas td = draw(null);
         Canvas.T mp = null, mt = null;
