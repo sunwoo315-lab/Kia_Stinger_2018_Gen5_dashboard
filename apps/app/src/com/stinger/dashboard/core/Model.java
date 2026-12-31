@@ -310,6 +310,8 @@ public final class Model {
      * 예: 1분마다 묻는 연료 잔량은 75초까지, 30초마다 묻는 DPF는 60초까지 유지한다.
      */
     static long limit(Item i, Src q) {
+        // 속도(2201A0 d[6], 3초 주기)는 OBD가 끊기면 12초 뒤 내비 CAN 속도로 대체한다(CAN 한계는 기존 FAST_MS 그대로).
+        if (i.id.equals("spd") && q != null && q.type == Src.OBD) return 12000;
         if (q != null && (q.type == Src.OBD || q.type == Src.FIXED && Obd.has(q.can))) {
             Obd.Req r = Obd.get(q.can);
             if (r != null) {

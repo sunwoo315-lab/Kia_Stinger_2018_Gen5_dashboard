@@ -428,7 +428,7 @@ public class CoreTest {
         // 속도 식을 0으로 망가뜨려도 달리는 중에는 설정이 열리지 않는다
         c.mul = .001;
         c.add = -100;
-        eq("broken speed", Double.NaN, m.shown("spd"));
+        eq("broken primary speed falls back to CAN", 72, m.shown("spd"));
         is("still locked", false, m.parked());
         c.use(Items.ALL.get("spd"), Cfg.OFF);
         is("locked with speed off", false, m.parked());
@@ -551,7 +551,7 @@ public class CoreTest {
         }
         for (Item i : Items.ALL.values()) if (!i.id.equals("oil")) is("default is not absent " + i.id, false, Items.absent(i.src[0].can));
         is("oil default is CAN only", "0x492", m.cfg.get("oil").src);
-        is("spd nav first", "0x8610", m.cfg.get("spd").src);
+        is("spd obd atf first", "obd:2201A0", m.cfg.get("spd").src);
         is("lev nav first", "0x84D7", m.cfg.get("lev").src);
         is("eco app only", 1, Items.ALL.get("eco").src.length);
         is("avg cluster only", 1, Items.ALL.get("avg").src.length);
@@ -561,6 +561,17 @@ public class CoreTest {
         eq("rpm falls back to CAN", 1850, m.shown("rpm"));
         m.frame(Obd.RPM, b("1F 40"), 1000);
         eq("rpm uses OBD", 2000, m.shown("rpm"));
+
+        // 속도: 2201A0(TCM) d[6] 우선(1 km/h), 없으면 CAN 0x8610 d[3] 대체
+        m.frame(0x8610, avn(72, true), 1000);
+        eq("spd falls back to CAN", 72, m.shown("spd"));
+        byte[] atf = new byte[40];
+        atf[6] = 55;
+        m.frame(Obd.ATF, atf, 1000);
+        eq("spd uses atf d6", 55, m.shown("spd"));
+        m.frame(0x8610, avn(72, true), 70000);
+        m.tick(70000);
+        eq("spd falls back after atf stale", 72, m.shown("spd"));
 
         // 계기판 평균이 비어 있어도 앱 계산값이 그 자리에 들어가지 않는다
         m.frame(0x5D7, b("12 70 00 00 00 03 40 3E"), 1000);
@@ -982,7 +993,7 @@ public class CoreTest {
             p.remove("c.out");
             Model r = new Model();
             r.load(p);
-            is("speed source " + way, "0x8610", r.cfg.get("spd").src);
+            is("speed source " + way, "obd:2201A0", r.cfg.get("spd").src);
             is("lever source " + way, way > 0 ? "0x111" : "0x84D7", r.cfg.get("lev").src);
             is("new item " + way, "0x84D5", r.cfg.get("out").src);
         }

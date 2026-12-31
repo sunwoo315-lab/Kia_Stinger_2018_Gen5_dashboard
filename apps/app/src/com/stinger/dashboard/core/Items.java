@@ -84,7 +84,8 @@ public final class Items {
                     // 2201A0(TCM 7E1→7E9) d[4:6] BE ÷4. 엿듣기 중 010C가 없을 때 사용한다(OBDb STINGER_RPM_7E1).
                     Src.obd(atf, 4, Src.BE16, .25, 0),
                     Src.at(0x316, 2, Src.LE16, .25, 0)),
-                num("spd", "속도", "km/h", 0, 0, 260, true, Src.at(AVN, 3, Src.U8, 1, 0), Src.at(0x8611, 1, Src.U8, 1, 0)),
+                // 속도: 2201A0(TCM) d[6] 차속 km/h [OBDb]. 3초 주기라 느리지만 1 km/h 단위로 0x8610 d[3](3 km/h 단위)보다 출렁임이 적다. 없으면 내비 CAN으로 대체.
+                num("spd", "속도", "km/h", 0, 0, 260, true, Src.obd(atf, 6, Src.U8, 1, 0), Src.at(AVN, 3, Src.U8, 1, 0), Src.at(0x8611, 1, Src.U8, 1, 0)),
                 num("num", "기어 단수", "단", 0, 0, 8, true, Src.obd(atf, 21, Src.U8, 1, 0), Src.at(0x112, 1, Src.LO4, 1, 0)),
                 new Item("lev", "변속 레버", "", 0, 0, 3, true, Item.LEVER,
                     Src.at(0x84D7, 0, Src.LO4, 1, 0),
