@@ -899,32 +899,26 @@ final class Ui {
         f1SmallTile(16, 252, tw, 64, "미션오일", m.text("atf"), "°C", F1_CYAN);
         f1SmallTile(16 + tw + 6, 252, tw, 64, "냉각수", m.text("cool"), "°C", coolCol());
         f1SmallTile(16 + 2 * (tw + 6), 252, tw, 64, "흡기온/외기온", f1IoText(), "°C", F1_CYAN);
+        // DPF 2행 3열: 왼쪽 2줄 라벨 + 오른쪽 큰 값 (잔량·온도·전단 / 재생 후 주행·황·차압)
         g.rect(16, 322, 252, 97, 12, F1_PANEL);
         g.frame(16, 322, 252, 97, 12, F1_EDGE);
-        // DPF 2행 3열: 잔량 · DPF 온도(22E0F1 d32) · DPF 전단(22ED03 d38) / 재생 후 주행 · 황 · 차압
-        float dc1 = 58, dc2 = 142, dc3 = 226;
-        g.text("DPF 잔량", dc1, 338, 11, F1_DIM, false, Gx.CENTER, 76);
-        g.val(m.text("soot"), "g", dc1, 360, 18, 11, sootCol(), Gx.CENTER, 76);
-        g.text("온도", dc2, 338, 11, F1_DIM, false, Gx.CENTER, 76);
-        g.val(m.text("dt"), "°C", dc2, 360, 18, 11, F1_INK, Gx.CENTER, 76);
-        g.text("DPF 전단", dc3, 338, 11, F1_DIM, false, Gx.CENTER, 76);
-        g.val(f1DpfFront(), "°C", dc3, 360, 18, 11, F1_AMBER, Gx.CENTER, 76);
-        g.text("재생 후 주행", dc1, 384, 11, F1_DIM, false, Gx.CENTER, 76);
-        g.val(m.text("km"), "km", dc1, 406, 18, 11, F1_GREEN, Gx.CENTER, 76);
-        g.text("DPF 황", dc2, 384, 11, F1_DIM, false, Gx.CENTER, 76);
-        g.val(m.text("sulfur"), "mg", dc2, 406, 18, 11, F1_DIM, Gx.CENTER, 76);
-        g.text("차압", dc3, 384, 11, F1_DIM, false, Gx.CENTER, 76);
-        g.val(m.text("dp"), "hPa", dc3, 406, 18, 11, f1DpCol(), Gx.CENTER, 76);
-        // 오른쪽 아래: 주행정보 2행 3열 + 타이어 2×2
+        float kx1 = 20, kx2 = 94, kx3 = 177, kw1 = 70, kw2 = 79, kw3 = 89;
+        f1KvCell(kx1, kw1, 346, "DPF", "잔량", m.text("soot"), "g", sootCol());
+        f1KvCell(kx2, kw2, 346, "온도", null, m.text("dt"), "°C", F1_INK);
+        f1KvCell(kx3, kw3, 346, "DPF", "전단", f1DpfFront(), "°C", F1_AMBER);
+        f1KvCell(kx1, kw1, 394, "재생 후", "주행", m.text("km"), "km", F1_GREEN);
+        f1KvCell(kx2, kw2, 394, "DPF", "황", m.text("sulfur"), "mg", F1_DIM);
+        f1KvCell(kx3, kw3, 394, "차압", null, m.text("dp"), "hPa", f1DpCol());
+        // 오른쪽 아래: 주행정보 2행 3열(왼쪽 2줄 라벨 + 오른쪽 큰 값) + 타이어 2×2
         g.rect(532, 252, 252, 64, 10, F1_PANEL);
         g.frame(532, 252, 252, 64, 10, F1_EDGE);
-        float tc1 = 574, tc2 = 658, tc3 = 742;
-        f1TripCell(tc1, 266, "주행거리", m.text("dist"), "km");
-        f1TripCell(tc2, 266, "평균연비", m.text("eco"), "km/L");
-        f1TripCell(tc3, 266, "남은연료", m.text("left"), "L");
-        f1TripCell(tc1, 295, "주행시간", m.text("time"), null);
-        f1TripCell(tc2, 295, "소모연료량", m.text("used"), "L");
-        f1TripCell(tc3, 295, "주행가능거리", m.text("dte"), "km");
+        kx1 = 536; kx2 = 610; kx3 = 693;
+        f1KvCell(kx1, kw1, 268, "주행", "거리", m.text("dist"), "km", F1_GREEN);
+        f1KvCell(kx2, kw2, 268, "평균", "연비", m.text("eco"), "km/L", F1_GREEN);
+        f1KvCell(kx3, kw3, 268, "남은", "연료", m.text("left"), "L", F1_GREEN);
+        f1KvCell(kx1, kw1, 300, "주행", "시간", m.text("time"), null, F1_GREEN);
+        f1KvCell(kx2, kw2, 300, "소모", "연료량", m.text("used"), "L", F1_GREEN);
+        f1KvCell(kx3, kw3, 300, "주행", "가능거리", m.text("dte"), "km", F1_GREEN);
         g.rect(532, 322, 252, 97, 12, F1_PANEL);
         g.frame(532, 322, 252, 97, 12, F1_EDGE);
         g.text("타이어", 544, 340, 12, F1_DIM, true, Gx.LEFT, 50);
@@ -1694,10 +1688,21 @@ final class Ui {
         f1TripRow(xr, y + 51, wr, "소모연료량", m.text("used"), "L");
     }
 
-    /** 주행정보 3×2 칸 하나: 작은 라벨(위) + 값·단위(아래), 가운데 정렬. */
-    private void f1TripCell(float cx, float labelY, String label, String v, String unit) {
-        g.text(label, cx, labelY, 9, F1_DIM, false, Gx.CENTER, 78);
-        g.val(v, unit, cx, labelY + 14, 13, 9, F1_GREEN, Gx.CENTER, 78);
+    /**
+     * 주행정보·DPF 3×2 칸 하나: 왼쪽에 이름(2줄, l2가 null이면 한 줄) + 오른쪽에 큰 값·단위.
+     * 이름과 값 사이가 좁으면 g.val이 값 크기를 칸 안에 맞게 줄인다.
+     */
+    private void f1KvCell(float x, float w, float cy, String l1, String l2, String v, String unit, int col) {
+        float ls = 9.5f;
+        float lw = g.width(l1, ls, false);
+        if (l2 != null) lw = Math.max(lw, g.width(l2, ls, false));
+        if (l2 == null) {
+            g.text(l1, x, cy + 3f, ls, F1_DIM, false, Gx.LEFT, 999);
+        } else {
+            g.text(l1, x, cy - 5f, ls, F1_DIM, false, Gx.LEFT, 999);
+            g.text(l2, x, cy + 6f, ls, F1_DIM, false, Gx.LEFT, 999);
+        }
+        g.val(v, unit, x + w, cy + 8f, 22f, 10f, col, Gx.RIGHT, Math.max(10f, w - lw - 3f));
     }
 
     private void f1TripRow(float x, float cy, float w, String label, String v, String unit) {

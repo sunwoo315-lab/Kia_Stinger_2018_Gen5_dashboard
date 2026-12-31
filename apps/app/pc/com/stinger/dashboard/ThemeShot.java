@@ -170,7 +170,7 @@ public final class ThemeShot {
         // F1 상단 시각 옆에 년도·날짜·요일
         boolean f1d = shows("2026-") || shows("2027-") || shows("2028-");
         ok("f1 top has date", f1d);
-        ok("f1 shows dpf and drive together", shows("DPF 잔량") && shows("SPEED") && shows("락업") && shows("차압") && shows("타이어") && shows("배터리"));
+        ok("f1 shows dpf and drive together", hasText("잔량") && shows("SPEED") && shows("락업") && shows("차압") && shows("타이어") && shows("배터리"));
         // ---- F1 2번 페이지: 맨 위 왼쪽 F1을 누르면 넘어간다. 가운데 축 위=속도(반투명 흰색 엔진 부하 fill 겹침)·아래=RPM(초록 토크 선 겹침), 시간은 오른쪽(지금)→왼쪽(3분 전).
         tap("tab:" + Theme.PAGE_F1_TRACE);
         ok("f1 F1 button goes to page 2 (trace)", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_TRACE)));
@@ -307,7 +307,7 @@ public final class ThemeShot {
         ok("f1 center graph order", iBoost >= 0 && iMaf > iBoost && iDp > iMaf && iBat > iDp);
         ok("f1 boost in center (BOOST card)", shows("BOOST"));
         ok("f1 gear injection and torque 2 rows", shows("순간분사량") && shows("순간 토크"));
-        ok("f1 dpf 2x3 and trip 2x3", shows("DPF 전단") && shows("남은연료") && shows("주행가능거리") && shows("차압"));
+        ok("f1 dpf 2x3 and trip 2x3", hasText("전단") && hasText("남은") && hasText("가능거리") && hasText("차압") && hasText("주행") && hasText("연료"));
         byte[] since = new byte[40];
         since[38] = (byte) 50; // 50*4.7098+99 = 334.49 -> 334
         core().model.frame(com.stinger.dashboard.core.Obd.SINCE, since, Loop.now);
@@ -428,21 +428,21 @@ public final class ThemeShot {
         setField(ui(), "f1MafHead", 0);
         draw("t_f1_mafgraph");
         ok("f1 maf graph title", shows("공기량"));
-        // 주행거리/시간 2단 타일: 오른쪽(속도 게이지 아래)에 있고 두 줄이 세로로
+        // 주행거리/시간 타일: 오른쪽(속도 게이지 아래)에 있고, 이름은 왼쪽 2줄·값은 오른쪽
         Canvas tt = draw(null);
         Canvas.T cSpeed = null, cDist = null, cTime = null;
         for (Canvas.T t : tt.texts) {
             if (t.s.equals("SPEED")) cSpeed = t;
-            if (t.s.equals("주행거리")) cDist = t;
-            if (t.s.equals("주행시간")) cTime = t;
+            if (t.s.equals("거리")) cDist = t;
+            if (t.s.equals("시간")) cTime = t;
         }
         ok("f1 trip tile under speed gauge", cSpeed != null && cDist != null && cTime != null
             && cDist.r.getMinX() > 500 && cTime.r.getMinY() > cDist.r.getMinY());
-        // 주행정보 왼쪽(주행거리/시간), 평균연비(위)/소모연료량(아래) 오른쪽
+        // 평균연비(위)/소모연료량(아래)는 둘째 칸
         Canvas.T cEco = null, cUsed = null;
         for (Canvas.T t : tt.texts) {
-            if (t.s.equals("평균연비")) cEco = t;
-            if (t.s.equals("소모연료량")) cUsed = t;
+            if (t.s.equals("연비")) cEco = t;
+            if (t.s.equals("연료량")) cUsed = t;
         }
         ok("f1 trip has eco and used", cEco != null && cUsed != null);
         ok("f1 eco above used", cEco != null && cUsed != null && cEco.r.getMinY() < cUsed.r.getMinY());
@@ -455,7 +455,7 @@ public final class ThemeShot {
         Canvas.T cDpf = null, cDp = null, cTp = null, cBat = null;
         boolean hasPosLabel = false;
         for (Canvas.T t : tb.texts) {
-            if (t.s.equals("DPF 잔량") || t.s.endsWith("DPF 잔량 · 확인 전")) cDpf = t;
+            if (t.s.equals("잔량")) cDpf = t;
             if (t.s.equals("차압") && cDp == null) cDp = t;
             if (t.s.equals("타이어")) cTp = t;
             if (t.s.equals("배터리")) cBat = t;
