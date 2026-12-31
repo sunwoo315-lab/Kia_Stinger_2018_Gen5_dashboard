@@ -202,7 +202,7 @@ public final class ThemeShot {
         ok("f1 dyno page has axes", shows("마력 (PS)") && shows("토크 (Nm)") && shows("최근 10분") && shows("엔진 부하") && shows("DYNOGRAPH"));
         ok("f1 dyno page has rpm ticks", shows("1000") && shows("6000") && shows("0"));
         ok("f1 dyno no data yet shows dashes", shows("최대 마력 — · 최대 토크 —"));
-        // 10분 창(600점)을 채워 최대 마력/토크와 그때의 rpm을 확인한다:
+        // 10분 창(60점)을 채워 최대 마력/토크와 그때의 rpm을 확인한다:
         // (2000rpm, 400Nm) = 113.9 PS, (3000rpm, 450Nm) = 192.2 PS → 최대 마력 192 PS @ 3000 rpm, 최대 토크 450 Nm @ 3000 rpm
         float[] dR = (float[]) getField(ui(), "f1DyRpm"), dT = (float[]) getField(ui(), "f1DyTq"), dP = (float[]) getField(ui(), "f1DyPw");
         for (int i = 0; i < dR.length; i++) { dR[i] = Float.NaN; dT[i] = Float.NaN; dP[i] = Float.NaN; }
@@ -215,8 +215,8 @@ public final class ThemeShot {
         ok("f1 dyno max torque", shows("최대 토크 450 Nm @ 3000 rpm"));
         ok("f1 dyno no trend yet", !hasText("최근 10분 · 추세선") && !Ui.f1DynoTrend(dR, dT, 2, 2, new float[5]));
         ok("f1 hp formula", Math.abs(Ui.f1Hp(450, 3000) - 192.2f) < 0.2f);
-        ok("f1 dyno window 600", Ui.F1_DY_N == 600 && dR.length == 600);
-        // 표본 20개 이상·rpm 폭 500 이상이면 2차 추세선. 토크 = 200 + 0.05·rpm (1500~4000 rpm) → x=rpm/1000: 200 + 50x
+        ok("f1 dyno window 60 (10s)", Ui.F1_DY_N == 60 && dR.length == 60 && Ui.F1_DY_EVERY_MS == 10000);
+        // 표본 10개 이상·rpm 폭 500 이상이면 2차 추세선. 토크 = 200 + 0.05·rpm (1500~4000 rpm) → x=rpm/1000: 200 + 50x
         for (int i = 0; i < 26; i++) {
             float rr = 1500f + i * 100f, tt = 200f + 0.05f * rr;
             dR[i] = rr; dT[i] = tt; dP[i] = Ui.f1Hp(tt, rr);
@@ -230,7 +230,7 @@ public final class ThemeShot {
         draw("t_f1_p3_dyno_trend");
         ok("f1 dyno trend label", hasText("최근 10분 · 추세선"));
         ok("f1 dyno trend max at 4000", shows("최대 마력 228 PS @ 4000 rpm") && shows("최대 토크 400 Nm @ 4000 rpm"));
-        ok("f1 dyno trend threshold", Ui.F1_DY_TREND_N == 20 && Ui.F1_DY_TREND_SPAN == 500f);
+        ok("f1 dyno trend threshold", Ui.F1_DY_TREND_N == 10 && Ui.F1_DY_TREND_SPAN == 500f);
         // 10분을 넘으면 오래된 점부터 밀려난다(링 버퍼): 먼저 넣은 400Nm 점이 새 점들에 밀려 최대 토크가 450 그대로
         ok("f1 trace/dyno buffers small", Ui.F1_TR_N * 4 * 4 + Ui.F1_DY_N * 3 * 4 < 14000);
         // F1 버튼으로 다시 1번(게이지)로(3→1)

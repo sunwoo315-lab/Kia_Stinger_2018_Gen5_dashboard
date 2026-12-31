@@ -830,14 +830,15 @@ final class Ui {
         if (f1TrN < F1_TR_N) f1TrN++;
     }
 
-    // ---- F1 3번 페이지(다이노): 1초마다 한 점, 10분 = 600점. 최대 마력·토크는 이 10분 창 안의 최대값.
-    static final int F1_DY_N = 600;
+    // ---- F1 3번 페이지(다이노): 10초마다 한 점, 10분 = 60점. 최대 마력·토크는 이 10분 창 안의 최대값.
+    static final int F1_DY_N = 60;
+    static final long F1_DY_EVERY_MS = 10000;
     private final float[] f1DyRpm = new float[F1_DY_N], f1DyTq = new float[F1_DY_N], f1DyPw = new float[F1_DY_N];
     private int f1DyHead, f1DyN;
     private long f1DyAt;
 
-    /** 추세선을 그리기 위한 최소 유효 표본 수와 최소 회전수 폭(rpm). */
-    static final int F1_DY_TREND_N = 20;
+    /** 추세선을 그리기 위한 최소 유효 표본 수(10점=100초)와 최소 회전수 폭(rpm). */
+    static final int F1_DY_TREND_N = 10;
     static final float F1_DY_TREND_SPAN = 500f;
     private final float[] f1DyTrend = new float[5];
 
@@ -845,8 +846,8 @@ final class Ui {
     static float f1Hp(double tq, double rpm) { return (float) (tq * rpm / 7023.0); }
 
     private void f1DynoSample(long now) {
-        if (f1DyAt == 0) f1DyAt = now - 1000;
-        if (now - f1DyAt < 1000) return;
+        if (f1DyAt == 0) f1DyAt = now - F1_DY_EVERY_MS;
+        if (now - f1DyAt < F1_DY_EVERY_MS) return;
         f1DyAt = now;
         double rp = m.shown("rpm"), tq = m.shown("ctq");
         boolean ok = !Double.isNaN(rp) && !Double.isNaN(tq) && rp >= 500 && tq > 0;
@@ -1093,7 +1094,7 @@ final class Ui {
 
     /**
      * F1 3번 페이지: 다이노 그래프. x = 회전수(0~6000 rpm), 왼쪽 y = 마력(PS), 오른쪽 y = 토크(Nm).
-     * 1초마다 한 점씩 10분(600점)을 쌓고, 그 창 안의 최대 마력·최대 토크와 그때의 회전수를 보여 준다.
+     * 10초마다 한 점씩 10분(60점)을 쌓고, 그 창 안의 최대 마력·최대 토크와 그때의 회전수를 보여 준다.
      * 표본이 F1_DY_TREND_N개 이상 쌓이면 토크·마력의 2차 추세선을 겹쳐 그린다.
      */
     private void f1Dyno() {
