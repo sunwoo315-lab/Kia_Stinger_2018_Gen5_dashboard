@@ -4,7 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 값 52개의 목록과 처음 식.
+ * 값 53개의 목록과 처음 식.
  * 식의 출처: i30-pd-dashboard의 신호 환산식(MIT), 내비 펌웨어의 com.lge.ivi.message 클래스, opendbc,
  * 그리고 스팅어 2.2 디젤에서 Torque Pro로 확인한 Stinger2018_D22_TorquePIDs.csv.
  * 내비 메시지 0x84xx·0x86xx는 실차에서 확인했으므로 앞(기본)에 둔다.
@@ -176,7 +176,11 @@ public final class Items {
                 // 드라이브 모드: 내비로 들어오는 0x84FA(GwHuPe00) 바이트7 상위 니블(drivingModeStateNew).
                 // LGE IVI GwHuPe00$DrivingModeStateNew 값: 0 COMFORT, 1 SPORT, 2 ECO, 3 SPORT+, 4 CUSTOM,
                 // 5 SMART, 6 N MODE, 7 SNOW, 8 ECO+, 14 MODEFAIL, 15 INVALID. (이 차는 0/1/2/4/5가 온다.)
-                num("drive", "드라이브 모드", "", 0, 0, 15, false, Src.at(0x84FA, 7, Src.HI4, 1, 0))
+                num("drive", "드라이브 모드", "", 0, 0, 15, false, Src.at(0x84FA, 7, Src.HI4, 1, 0)),
+                // v3.5.3: 연료 온도 [추정] — OBDb STINGER_FUEL_T(bix 216) = 22ED01 d[27] × 0.784314 − 50 °C.
+                // 이미 60초마다 받는 22ED01 응답을 그대로 쓴다(추가 OBD 요청 없음). 12-31 3.3~10.4°C, 12-30 2.5~52.7°C.
+                // 독립 연료온 센서 대조가 없어 [추정]으로 둔다.
+                num("fuel", "연료 온도", "°C", 0, -50, 150, false, Src.obd(baro, 27, Src.U8, .784314, -50))
             },
             {
                 // 엔진 OBD 표준 PID(v2.8). 2018 스팅어 2.2 디젤의 지원 비트맵에 지원으로 나온 값들.

@@ -1614,7 +1614,7 @@ public class CoreTest {
         is("num zero", "0", Fmt.num(0));
         is("hm", "1:05", Fmt.hm(65 * 60000 + 59000));
         is("hex", "0A", Fmt.hex2(10));
-        eq("items", 52, Items.ALL.size());
+        eq("items", 53, Items.ALL.size());
     }
 
     static String num(double v, int k) {
@@ -1629,7 +1629,7 @@ public class CoreTest {
         Drive.row(b, "d,t", null, m);
         String[] h = Drive.header().trim().split(",", -1), r = b.toString().split(",", -1);
         eq("columns", h.length, r.length);
-        eq("columns without diagnostics", 8 + 52, h.length);
+        eq("columns without diagnostics", 8 + 53, h.length);
         for (int i = 2; i < r.length; i++) is("blank " + h[i], "", r[i].trim());
         feed(m, OK, 1000);
         m.tick(1000);
@@ -2522,6 +2522,19 @@ public class CoreTest {
     }
 
     /** v3.4.6 검토 반영: 22ED01 d[19]는 bv 대체에서 제외(참고용). */
+    /** v3.5.3: 연료 온도 [추정] — 22ED01 d[27] × 0.784314 − 50 °C, 추가 OBD 요청 없음. */
+    static void v353() {
+        Item f = Items.ALL.get("fuel");
+        is("v353 fuel exists", true, f != null);
+        is("v353 fuel source", "obd:22ED01", f.src[0].key);
+        is("v353 battery group 10", 10, Items.BY_GROUP[4].length);
+        Model m = new Model();
+        byte[] e = new byte[34];
+        e[27] = 100;
+        m.frame(Obd.BARO, e, 1000);
+        near("v353 fuel d27", 100 * .784314 - 50, m.shown("fuel"), 1e-6);
+    }
+
     static void v346() {
         is("v346 bv has no 22ED01 source", null, Items.ALL.get("bv").find("obd:22ED01"));
         Model m = new Model();
@@ -2533,7 +2546,7 @@ public class CoreTest {
 
     /** v3.4.7: turbo 삭제, 엔진 오일 정상/sniff 공통(0x492만), 015C·22E001·0174 요청 제거. */
     static void v347() {
-        is("v347 items 52", 52, Items.ALL.size());
+        is("items 53 (v3.5.3 fuel added)", 53, Items.ALL.size());
         is("v347 no turbo item", false, Items.ALL.containsKey("turbo"));
         is("v347 engine group 9", 9, Items.BY_GROUP[5].length);
         is("v347 no 0174 request", false, Obd.has(0x10000 | 0x74));
@@ -3143,6 +3156,74 @@ public class CoreTest {
         is("dyno csv bad rows ignored", 0, new Dyno().loadCsv(Dyno.HEADER + "\nx,1,2,3,4,5,6,7\n"));
     }
 
+    // ---- 클러스터 TBT(0x4d1) 거리/방향 변환 ----
+    static void clusterTbt() {
+        ClusterTbt.Dist d = ClusterTbt.parseDistance("7.8km", 7800, Hud.UNIT_KM);
+        eq("tbt 7.8km whole", 7, d.whole);
+        eq("tbt 7.8km frac", 8, d.frac);
+        eq("tbt 7.8km scale", ClusterTbt.SCALE_KM, d.scale);
+        d = ClusterTbt.parseDistance("19km", 19000, Hud.UNIT_KM);
+        eq("tbt 19km whole", 19, d.whole);
+        eq("tbt 19km frac", 0, d.frac);
+        eq("tbt 19km scale", ClusterTbt.SCALE_KM, d.scale);
+        d = ClusterTbt.parseDistance("99km", 99000, Hud.UNIT_KM);
+        eq("tbt 99km whole", 99, d.whole);
+        eq("tbt 99km scale", ClusterTbt.SCALE_KM, d.scale);
+        d = ClusterTbt.parseDistance("540m", 540, Hud.UNIT_METERS);
+        eq("tbt 540m whole", 540, d.whole);
+        eq("tbt 540m frac", 0, d.frac);
+        eq("tbt 540m scale", ClusterTbt.SCALE_M, d.scale);
+        d = ClusterTbt.parseDistance("385m", 385, Hud.UNIT_METERS);
+        eq("tbt 385m whole", 385, d.whole);
+        eq("tbt 385m scale", ClusterTbt.SCALE_M, d.scale);
+        d = ClusterTbt.parseDistance("1.5mi", 2414, Hud.UNIT_MILES);
+        eq("tbt 1.5mi whole", 1, d.whole);
+        eq("tbt 1.5mi frac", 5, d.frac);
+        eq("tbt 1.5mi scale", ClusterTbt.SCALE_MI, d.scale);
+        d = ClusterTbt.parseDistance("600ft", 600, Hud.UNIT_FEET);
+        eq("tbt 600ft whole", 600, d.whole);
+        eq("tbt 600ft scale", ClusterTbt.SCALE_FT, d.scale);
+        d = ClusterTbt.parseDistance("20yd", 20, Hud.UNIT_YARDS);
+        eq("tbt 20yd whole", 20, d.whole);
+        eq("tbt 20yd scale", ClusterTbt.SCALE_YD, d.scale);
+        // 문자열이 없을 때 숫자 거리 fallback: 7800 + km로 와도 실제 값은 미터로 보고 7.8km로 변환
+        d = ClusterTbt.parseDistance("", 7800, Hud.UNIT_KM);
+        eq("tbt fallback 7800 whole", 7, d.whole);
+        eq("tbt fallback 7800 frac", 8, d.frac);
+        eq("tbt fallback 7800 scale", ClusterTbt.SCALE_KM, d.scale);
+        d = ClusterTbt.parseDistance("", 385, Hud.UNIT_METERS);
+        eq("tbt fallback 385 whole", 385, d.whole);
+        eq("tbt fallback 385 scale", ClusterTbt.SCALE_M, d.scale);
+        // 방향 코드: 0x24 좌, 0x0C 우, 0x2A 좌측살짝, 0x06 우측살짝, 0x1E 좌급, 0x12 우급
+        eq("tbt dir left", 0x24, ClusterTbt.direction(1, 1));
+        eq("tbt dir right", 0x0C, ClusterTbt.direction(2, 2));
+        eq("tbt dir left keep", 0x24, ClusterTbt.direction(13, 1));
+        eq("tbt dir slight left", 0x2A, ClusterTbt.direction(49, 3));
+        eq("tbt dir slight right", 0x06, ClusterTbt.direction(50, 4));
+        eq("tbt dir sharp left", 0x1E, ClusterTbt.direction(47, 1));
+        eq("tbt dir sharp right", 0x12, ClusterTbt.direction(48, 2));
+        eq("tbt dir u-turn", 0x24, ClusterTbt.direction(4, 5));
+        eq("tbt dir straight", 0x00, ClusterTbt.direction(3, 0));
+        eq("tbt dir roundabout", 0x00, ClusterTbt.direction(6, 6));
+        eq("tbt dir unknown", 0x00, ClusterTbt.direction(255, 0));
+        // 우측 바(남은 거리 접근 바): 일반 350m, 고속도로 1050m 기준 0..10
+        ClusterTbt.Dist dd = ClusterTbt.parseDistance("250m", 250, Hud.UNIT_METERS);
+        eq("tbt bar 250m", 7, ClusterTbt.barLevel(dd, false));
+        dd = ClusterTbt.parseDistance("350m", 350, Hud.UNIT_METERS);
+        eq("tbt bar 350m full", 10, ClusterTbt.barLevel(dd, false));
+        dd = ClusterTbt.parseDistance("1km", 1000, Hud.UNIT_METERS);
+        eq("tbt bar far capped", 10, ClusterTbt.barLevel(dd, false));
+        dd = ClusterTbt.parseDistance("0m", 0, Hud.UNIT_METERS);
+        eq("tbt bar zero", 0, ClusterTbt.barLevel(dd, false));
+        dd = ClusterTbt.parseDistance("525m", 525, Hud.UNIT_METERS);
+        eq("tbt bar highway 525m", 5, ClusterTbt.barLevel(dd, true));
+        dd = ClusterTbt.parseDistance("1.5km", 1500, Hud.UNIT_METERS);
+        eq("tbt bar highway 1.5km capped", 10, ClusterTbt.barLevel(dd, true));
+        is("tbt highway road", true, ClusterTbt.isHighway("당진영덕고속도로", 3));
+        is("tbt highway ramp type", true, ClusterTbt.isHighway("충주", 22));
+        is("tbt normal road", false, ClusterTbt.isHighway("테헤란로", 1));
+    }
+
     public static void main(String[] a) throws Exception {
         drive();
         formulas();
@@ -3170,8 +3251,10 @@ public class CoreTest {
         v345();
         v346();
         v347();
+        v353();
         v349();
         hud();
+        clusterTbt();
         nowPlaying();
         sniff();
         auto();

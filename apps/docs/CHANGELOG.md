@@ -1,7 +1,7 @@
 # 스팅어 대시보드 앱 변경 기록
 
 대상: `apps/app` (원래 로컬 작업 경로: `stinger-dashboard\app`)
-마지막 빌드: v3.5.2 (versionCode 48), 2026-12-31
+마지막 빌드: v3.5.7 (versionCode 53), 2027-01-02
 
 이 문서는 앱 작업 이력과 OBD 요청표·제약을 기록한 것이다(저장소에서는 `apps/docs/CHANGELOG.md`).
 SD카드로 주행 기록을 옮기는 방법은 [`../sd-card/README.md`](../sd-card/README.md), 실차 검증 요약은 [`VEHICLE_TEST.md`](VEHICLE_TEST.md)에 있다.
@@ -1199,3 +1199,74 @@ F1 상단 드라이브 모드 칩이 SPORT를 표시하지 않던 문제를 고�
 - 시험: CoreTest **1,506 checks, 0 failed**, ThemeShot **215 checks, 0 failed, 0 layout problems**(드라이브 모드 9개 이름 + 예약/고장/무효 유지 + 0 COMFORT·1 SPORT 시험 추가).
 - APK: **204,722 bytes**, SHA-256 `61FD748FDA5EFC4C33AF2BBCC1134CA16A4AFCC368F81BC8E77A07CB9CF7EA58`, MD5 `94F2D11B3266E72389F7BE7DE2709CC2`
 - 로컬 `dashboard.apk`, `app\out\dashboard.apk`, `E:\dashboard.apk` 동일. GitHub `main`·`double-obd`에 v3.4.12~v3.5.2 변경분을 push하고 release `v3.5.2`에 APK를 올렸다.
+
+---
+
+## v3.5.3 F1 연료온도 타일·GEAR 박스 2×2·DPF/주행정보 카드 통일 (versionCode 49, 2027-01-01)
+
+F1 1번 페이지 왼쪽 아래 작은 타일 줄을 3개에서 4개로 바꿔 `연료온도`를 추가했다(B안: 미션오일 54 · 냉각수 50 · 흡기/외기 76 · 연료온도 54px, 간격 6, 라벨 `흡기온/외기온`→`흡기/외기`). 값은 OBD `22ED01` d[27] × 0.784314 − 50 °C(OBDb Stinger `STINGER_FUEL_T`, bix 216)이며 이미 60초마다 받는 22ED01 응답을 그대로 써서 추가 OBD 요청은 없다. 독립 연료온 센서 대조가 없어 `[추정]`이며 색은 다른 온도 타일과 같은 시안이다. 로그: 12-31 3.3~10.4°C, 12-30 2.5~52.7°C.
+
+GEAR 박스는 `락업 ON`을 기어(D8) 바로 위로 옮겨 기어 글자를 70→78px로 키워 빈칸을 없앴고(락업 baseline 69, D8 78px·baseline 141), 오른쪽 2×2 네 칸(라벨 위·값 아래 2단)도 라벨 11px·값 22px로 키워 칸 사이 빈칸을 줄였다(윗줄 baseline 66/93, 아랫줄 113/140). 윗줄 `부하량`(엔진 부하 %)·`마력`(ctq Nm × rpm ÷ 7023 = PS, 다이노 마력 단위가 HP면 HP), 아랫줄 `순간분사량`(cc/m)·`순간 토크`(ctq Nm). 부하량·마력은 기존 `load`·`ctq`·`rpm` 신호로 계산하므로 새 OBD 요청은 없다.
+
+DPF 카드(왼쪽 아래)와 주행정보 카드(오른쪽 위)는 라벨-값을 한 줄에 좌우로 붙이던 `f1KvCell`을 없애고, 라벨 한 줄(10px) 위 / 값(22px)·단위(11px) 아래의 왼쪽 정렬 `f1KvStack`으로 통일했다. 기존에는 라벨 폭을 뺀 자리에 값을 우겨넣어 `134.0 mg`이 약 14px, `147 km`이 약 16px, `381 °C`가 약 19px로 제각각 축소되고 2줄 라벨과 1줄 `차압`이 섞이며 열 간격 4px로 글자가 붙었다.
+- DPF 카드: 열 폭 72·88·64px(간격 6, x=24/102/196), 기준선 라벨 338/값 364, 라벨 383/값 409 — `134.0 mg`(86px)까지 22px 그대로.
+- 주행정보 카드: 같은 `f1KvStack`, 열 폭 72·86·70px(간격 4, x=540/616/706), 기준선 라벨 266/값 286, 라벨 299/값 319. 22px 두 줄을 넣으려고 카드 높이 64→74px(y 252~326), 타이어 카드는 97→87px(y 332~419, 제목 351, 행 380/409)로 조정.
+- 주행거리 표시 `Ui.f1DistText`: 100 km 이상은 소수점을 버리고 정수만(`100.1`→`100`, `221.5`→`221`; 1자리 반올림이 `100.0`이 되는 `99.95` 이상도 `100`), 100 km 미만은 기존 1자리 소수(`99.9`).
+- 항목 52→53(`fuel`), 주행 CSV 60→61열(당일 기존 헤더 파일과 달라 새 `_2` 파일로 시작), 배터리·기타 그룹 10개(칸에 딱 맞음).
+- 시험: CoreTest **1,513 checks, 0 failed**(`v353` 연료온도 변환·출처 시험 추가), ThemeShot **219 checks, 0 failed, 0 layout problems**(타일 4개 순서·라벨, 락업이 기어 위인지, 부하량 75%·마력 115 PS 시험 추가), 로그 재생 **487 checks, 0 failed**.
+- APK: **204,812 bytes**, SHA-256 `71E36B621CBE7249D00D989AAC0777A28A609D66D61A62DE086C4DFC2B82A9F9`, MD5 `5C158186EB76BE3A06927B1FDD2BC64B`
+- 로컬 `dashboard.apk`, `app\out\dashboard.apk`, `E:\dashboard.apk` 동일. GitHub `main`·`double-obd`는 v3.5.2(`c95d718c`)까지 push된 상태.
+
+---
+
+## v3.5.4 클러스터 HUD(TBT) 보정 (versionCode 50, 2027-01-01)
+
+`HudBridge`가 클러스터(`CanCluPe02Evt` 0x4d1)로 보내던 값 중 실차 hud.log로 확인된 문제를 고쳤다.
+
+- 거리: `7.8km`가 `7800km`로 표시되던 문제 → HUD 표시 문자열(`7.8km`, `540m` 등)을 파싱해 정수부/소수 1자리/단위로 변환(`core/ClusterTbt.parseDistance`). 문자열이 없을 때만 숫자 거리에서 미터 기준으로 계산.
+- 방향: `tbtDirection`이 2=오른쪽, 3=왼쪽이 아니었음(실차에서 3=대각선 우회전, 2=표시 없음). 클러스터 방향각 코드로 변경: 직진 0x00, 우측살짝 0x06, 우회전 0x0C, 우측급 0x12, 좌측급 0x1E, 좌회전 0x24, 좌측살짝 0x2A (`core/ClusterTbt.direction`).
+- 우측 바 그래프: `setTbtBarGraphLevel(0)` → `0xF`(INVALID)로 보내 빈 바가 남지 않게 함.
+- 깜빡임: 경로 로딩(routeState 3)·위치 탐색(4)은 표시하지 않고, 0(경로 없음)은 2초 디바운스로 바로 지우지 않음. 같은 `d1` 프레임은 내용이 바뀔 때만 전송. 앱 HUD(`Hud.snap`, `HudWindow`)도 로딩 상태 제외 + 2초 숨김 유지 적용.
+- 테스트: `CoreTest` **1,549개 검사, 0개 실패** (ClusterTbt 파싱/방향 테스트 추가)
+- APK: **205525 bytes**, SHA-256 `5FA321B06E14362AABD5C392743E6A4878C29012E98D515DE6FC7A217E30DB86`, MD5 `DA4EBC59EB764FD1B376AE0430BF0EA9`
+- 로컬 `dashboard.apk`, `app\out\dashboard.apk`, `E:\dashboard.apk` 동일
+
+---
+
+## v3.5.5 우측 접근 바 복원 (versionCode 51, 2027-01-01)
+
+v3.5.4에서 `setTbtBarGraphLevel(0xF)`로 숨겼던 우측 세로 바는 다음 회전까지 남은 거리를 나타내는 접근 바이므로, 남은 거리 비율로 다시 보내도록 수정했다.
+
+- `ClusterTbt.barLevel()`: `남은 거리 / 기준거리`(일반 350m, 고속도로 1050m)를 0..10 레벨로 반올림. 멀면 10(가득), 가까울수록 줄어든다.
+- 고속도로 판정: 도로명에 `고속도로`/`고속`/`expressway`/`highway`가 있거나 고속도로 램프·전환 회전(22/23/52/53)일 때.
+- `HudBridge`: `setTbtBarGraphLevel(bar)` 전송, 바 레벨이 바뀌면 `d1` 프레임을 갱신.
+- `CoreTest`: **1,558개 검사, 0개 실패**, ThemeShot **219 checks, 0 failed, 0 layout problems**
+- F1 그래프 카드 4개(BOOST·공기량·차압·배터리) 정렬 통일: 글자 크기는 원래 모두 제목 12px 굵게·값 15px 굵게·단위 10px로 같았지만 카드마다 제목/값 기준선이 y+15/17, y+17/18, y+19/20, y+19/20로 어긋나고 그래프 영역(y+21/22/25/26, 높이 38/37/34/33), 좌우 여백(14/12/10), 공기량 카드 모서리(10 vs 12)가 달랐다 → 네 카드 모두 제목 x+12·y+17(눈금 있으면 y+20), 값 오른쪽 x+w-12·y+18(y+22), 그래프 x+12~w-24·y+22~h-3(높이 h-25), 모서리 12, 눈금 글자 10px로 통일(`Ui.f1Graph`, `f1MafGraph`, `f1DpGraphBox`, `f1BatGraphBox`)
+- APK: **205,887 bytes**, SHA-256 `FCDA5A86BF9417117A2139A6C8E25D03CA5ECEC3110B105ADEC9CE95AF53C859`, MD5 `555D12DB8F316A63EA3AA41190A5E781`
+- 로컬 `dashboard.apk`, `app\out\dashboard.apk`, `E:\dashboard.apk` 동일
+
+---
+
+## v3.5.6 F1 GEAR 박스 퓨얼컷 표시 (versionCode 52, 2027-01-01)
+
+**퓨얼컷 전용 PID/플래그는 현재 53개 항목에 없다.** 대신 기존 `flow`(순간 소모량: OBD `015E` d[0:2] ×0.05 L/h, 엿듣기 대체 `22ED01` d[18] × rpm × 5.3537e-5)가 오버런 연료 차단 때 0으로 떨어지는 성질을 쓴다. 조건은 분석>에코의 `연료 차단`과 같은 `속도 ≥ 0.5 km/h && flow < 0.05 L/h`이며, `22ED05` d[30] 크랭크 토크도 같이 0에 가깝지만 이진 플래그는 아니다. 새 PID·항목·CSV 열은 늘리지 않았다.
+
+- GEAR 박스 위 왼쪽 한 줄을 `락업 ON/OFF` 옆에 `퓨얼컷 ON/OFF`로 구성(`Ui.f1GearTogglePair`, 중심 x=340·baseline 69, 라벨 10px·ON/OFF 15px 굵게). 락업 ON은 초록, 퓨얼컷 ON은 앰버, OFF는 회색. D8은 78→**86px**로 키워 토글 글자 아래 공백을 12→**6px**로 줄였다(카드 위·아래 여백 약 3px, D8 폭 106px).
+- 판정: `Ui.fuelCut(flow, spd)` / `f1FuelCut()` — 주행 중(`spd ≥ 0.5`) `flow < 0.05`면 퓨얼컷 ON, 정차·신호 없음은 OFF.
+- 시험: CoreTest **1,558 checks, 0 failed**, ThemeShot **223 checks, 0 failed, 0 layout problems**(락업·퓨얼컷 나란히, 퓨얼컷 규칙, `015E=0`일 때 ON 두 개 시험 추가).
+- APK: **206,244 bytes**, SHA-256 `F8D76C5B5246D2D95D239F884D0A50E8F8B49FEA5A6ECC636A7FCD1C881683D5`, MD5 `EB3F7122EAD36E27E8DB6BD27F084307`
+- 로컬 `dashboard.apk`, `app\out\dashboard.apk`, `E:\dashboard.apk` 동일. GitHub `main`·`double-obd`는 v3.5.2(`c95d718c`)까지 push된 상태.
+
+---
+
+## v3.5.7 F1 타이어 카드 정리 (versionCode 53, 2027-01-02)
+
+타이어 카드(오른쪽 아래)가 다른 카드에 비해 글자가 작고(공기압 16px·온도 11px) 상단 우측이 비어 보이던 것을 정리했다.
+
+- 공기압: 16→**22px** 굵게, **소수 1자리** 표시(`35.4` 등, `tp0~tp3` 원래 0.2 psi 단위). 온도: 11→**13px** (`18°`). 행 기준선 382/411(카드 332~419).
+- 헤더: `타이어` 옆에 `psi / °C`(9px)를 두고, 오른쪽에 **평균 36.9 psi · 편차 2.8**(평균 공기압과 최대−최소, 소수 1자리)을 표시(`Ui.f1TireSummary`). 기존 `tp0~tp3` 값만 계산하므로 새 PID·항목·CSV 열 없음.
+- 2×2 배치(앞줄 왼/오른, 뒷줄 왼/오른)는 유지, 위치 라벨 없음.
+- 시험: CoreTest **1,558 checks, 0 failed**, ThemeShot **224 checks, 0 failed, 0 layout problems**(공기압 1자리 `34.0`, 평균/편차 `평균 36.0 psi · 편차 5.6` 시험 추가).
+- APK: **206,465 bytes**, SHA-256 `4BC2E84B6A66481FC4B25118748CCE8C7864FEF8EB71515ED57ED424C83FFA8F`, MD5 `28576CBF7B943D9F257AEA47DFB98403`
+- 로컬 `dashboard.apk`, `app\out\dashboard.apk`, `E:\dashboard.apk` 동일. GitHub `main`·`double-obd`에 v3.5.3~v3.5.7 변경분을 push하고 release `v3.5.7`에 APK를 올렸다.
+- 2027-01-02 재검증: CoreTest **1,558 checks, 0 failed**, 로그 재생 **511 checks, 0 failed**(22개 파일, 01-01 `sig_20270101.csv` 추가로 487→511), ThemeShot **224 checks, 0 failed, 0 layout problems**. 같은 소스로 다시 빌드한 APK는 `classes.dex`·`AndroidManifest.xml`·`resources.arsc`와 ZIP 엔트리 내용이 배포 APK와 일치(전체 해시는 zip 타임스탬프 때문에 달라짐).

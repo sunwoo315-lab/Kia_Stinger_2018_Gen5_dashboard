@@ -5,12 +5,13 @@
 
 - 패키지: `com.stinger.dashboard`
 - 런처 액티비티: `com.stinger.dashboard.MainActivity`
-- 현재 릴리스: **v3.5.2 (versionCode 48)** — [`dashboard.apk`](dashboard.apk)
-- APK SHA-256: `61FD748FDA5EFC4C33AF2BBCC1134CA16A4AFCC368F81BC8E77A07CB9CF7EA58`
-- CoreTest: **1506 checks, 0 failed** (PC 계산 시험) — 응답 혼입·엿듣기·전체 CAN(0x316/0x329/0x492)·22xx 엿듣기 해독(2201A0 RPM·22ED29 황·22B002 전압/거리·22ED05 크랭크 토크·22ED03 촉매 온도 대체·22ED01/22E0F1 냉각수·22ED01 MAP/부스트·페달·22ED03 EGT·22E001 엔진오일 대체)·22ED01 d5 레일압·d7 공기량(rpm)·d18 연료량(rpm)·22ED94 d4/d5/d6 예비(v3.4.5)·d19 bv 제외·22ED05 d31 해석 보류(v3.4.6)·turbo 삭제·oil CAN 0x492 통일·UI 페이지 분류(v3.4.7)·멀티 테마(분석/F1/시계)·F1 가변 눈금·그래프(부스트·차압·배터리·공기량)(v3.4.8)·연료 시간 기준 필터·부스트 +2.0 bar·F1 차압 가변 눈금·ATMA 60초 재시도(v3.4.9)·`22ED05` d22 기어·원문 상한 뒤 `obd msg`(v3.4.10)·상세 로그 10분 제한(v3.4.11)·F1 1번 게이지+그래프 4개(BOOST·공기량·차압·배터리) 한 화면·추이(3분, 부하 fill·토크 선)·다이노(RPM 1000~4500·부하 3밴드 108셀 월 누적 CSV `dyno_YYYY-MM.csv`, hit≥3 표시, 부하 3종 저(파랑)/중(초록)/고(빨강) 동시 곡선, WOT(L3)는 1적중부터 표시·저중부하만 변속/급변 필터, 실선=마력·점선=토크, 상태바 없이 그래프 확대, 실시간 셀 흰 고리 반짝, 속도 2201A0 d[6] 우선(없으면 CAN), 주행·DPF 정보 2줄 라벨+큰 값, PS↔HP·Nm↔kgf·m 터치 전환, 2초 PID 박자로 log·drive·dyno 한꺼번에 저장) 3페이지 개편(v3.4.11)·공존 무송신(ATCFC0 필수·주기 무송신 엿보기·SNIFF 고정)·UI 강화(UiFx)·자동 화면(AutoShow)·출처 대체·연비 끊김 제외·하루 CSV·시동 중 OBD 미연결 60초 종료 시험 포함
-- 로그 재생 시험: 실제 `sig_*.csv` 21개 **487 checks, 0 failed** (`app/replay.ps1`; 12-30 v3.4.3 공존 세션 포함)
-- 테마·화면 렌더 시험(`ThemeShot`): **215 checks, 0 failed, 0 layout problems**
+- 현재 릴리스: **v3.5.7 (versionCode 53)** — [`dashboard.apk`](dashboard.apk)
+- APK SHA-256: `4BC2E84B6A66481FC4B25118748CCE8C7864FEF8EB71515ED57ED424C83FFA8F`
+- CoreTest: **1558 checks, 0 failed** (PC 계산 시험) — 응답 혼입·엿듣기·전체 CAN(0x316/0x329/0x492)·22xx 엿듣기 해독(2201A0 RPM·22ED29 황·22B002 전압/거리·22ED05 크랭크 토크·22ED03 촉매 온도 대체·22ED01/22E0F1 냉각수·22ED01 MAP/부스트·페달·22ED03 EGT·22E001 엔진오일 대체)·22ED01 d5 레일압·d7 공기량(rpm)·d18 연료량(rpm)·22ED94 d4/d5/d6 예비(v3.4.5)·d19 bv 제외·22ED05 d31 해석 보류(v3.4.6)·turbo 삭제·oil CAN 0x492 통일·UI 페이지 분류(v3.4.7)·멀티 테마(분석/F1/시계)·F1 가변 눈금·그래프(부스트·차압·배터리·공기량)(v3.4.8)·연료 시간 기준 필터·부스트 +2.0 bar·F1 차압 가변 눈금·ATMA 60초 재시도(v3.4.9)·`22ED05` d22 기어·원문 상한 뒤 `obd msg`(v3.4.10)·상세 로그 10분 제한(v3.4.11)·F1 1번 게이지+그래프 4개(BOOST·공기량·차압·배터리) 한 화면·추이(3분, 부하 fill·토크 선)·다이노(RPM 1000~4500·부하 3밴드 108셀 월 누적 CSV `dyno_YYYY-MM.csv`, hit≥3 표시, 부하 3종 저(파랑)/중(초록)/고(빨강) 동시 곡선, WOT(L3)는 1적중부터 표시·저중부하만 변속/급변 필터, 실선=마력·점선=토크, 상태바 없이 그래프 확대, 실시간 셀 흰 고리 반짝, 속도 2201A0 d[6] 우선(없으면 CAN), 주행·DPF 정보 2줄 라벨+큰 값, PS↔HP·Nm↔kgf·m 터치 전환, 2초 PID 박자로 log·drive·dyno 한꺼번에 저장) 3페이지 개편(v3.4.11)·공존 무송신(ATCFC0 필수·주기 무송신 엿보기·SNIFF 고정)·UI 강화(UiFx)·자동 화면(AutoShow)·출처 대체·연비 끊김 제외·하루 CSV·시동 중 OBD 미연결 60초 종료 시험 포함·v3.5.3 연료온도 타일·GEAR 2×2·DPF/주행정보 카드 통일·v3.5.4 ClusterTbt 거리/방향 보정·v3.5.5 접근 바 레벨·v3.5.6 퓨얼컷 표시·v3.5.7 타이어 카드(평균/편차) 시험
+- 로그 재생 시험: 실제 `sig_*.csv` 22개 **511 checks, 0 failed** (`app/replay.ps1`; 12-30 v3.4.3 공존 세션 + 01-01 `sig_20270101.csv` 포함)
+- 테마·화면 렌더 시험(`ThemeShot`): **224 checks, 0 failed, 0 layout problems**
 - HW301 CarPlay HUD·클러스터 TBT 브리지(v3.4.12~v3.5.2): UDP 38888 `STG1` 경로 안내 HUD(오버레이·`hud.log`), 거리 단위 보완, F1 드라이브 모드 0~8 매핑 수정(9~15 유지)
+- F1·클러스터 TBT 보정(v3.5.3~v3.5.7): 연료온도 타일(항목 53개·CSV 61열), GEAR 박스 2×2(부하량·마력·순간분사량·순간 토크), DPF/주행정보 카드 통일, 퓨얼컷 표시, 타이어 카드 평균/편차, `ClusterTbt` 거리 파싱·방향각 코드·접근 바 레벨(일반 350m·고속도로 1050m)
 
 ## ⚠️ 내비 단독 OBD / P-CAN 한계와 MICOM 분석 (2026-12-29)
 
@@ -200,6 +201,15 @@ ADB가 켜진 개발 모드에서는 `adb install -r dashboard.apk`로도 설치
   [`app/assets/NOTICE.txt`](app/assets/NOTICE.txt)와 루트 [`../NOTICE.md`](../NOTICE.md)에 있습니다.
 - Stinger 2.2 디젤 UDS/DID 정의 일부는 **OBDb/Kia-Stinger** (CC BY-SA 4.0, https://github.com/OBDb/Kia-Stinger), 부스트 MAP·냉각수 후보 자리 확인에는 OBDb Kia K5 signalset(CC BY-SA 4.0)을 참고했습니다.
 
+
+## v3.5.3~v3.5.7 요약 (versionCode 49~53, 2027-01-01~02)
+
+- **v3.5.3** (code 49): F1 왼쪽 아래 타일 4개(미션오일·냉각수·흡기/외기·연료온도). 연료온도는 OBD `22ED01` d[27] × 0.784314 − 50 °C [추정](OBDb `STINGER_FUEL_T`), 이미 받는 22ED01 응답을 써서 추가 요청 없음. 항목 52→53(`fuel`), 주행 CSV 60→61열(헤더 변경으로 새 `_2` 파일). GEAR 박스 2×2(윗줄 부하량·마력, 아랫줄 순간분사량·순간 토크), `락업 ON`을 기어 위로. DPF/주행정보 카드 `f1KvStack`(라벨 위·값 아래 22px) 통일, 주행거리 100 km 이상 정수 표시.
+- **v3.5.4** (code 50): 클러스터 TBT(`0x4d1`) 보정 — `core/ClusterTbt.java` 추가(`parseDistance`로 HUD 표시 문자열 `7.8km`/`540m` 파싱), 방향각 코드(직진 0x00·우측살짝 0x06·우회전 0x0C·우측급 0x12·좌측급 0x1E·좌회전 0x24·좌측살짝 0x2A), 경로 로딩(3)·탐색(4) 숨김, 0(경로 없음) 2초 디바운스, 같은 `d1` 프레임은 내용이 바뀔 때만 전송. 앱 HUD도 로딩 상태 제외·2초 숨김 유지.
+- **v3.5.5** (code 51): 우측 세로 바를 남은 거리 비율 레벨로 복원(`ClusterTbt.barLevel()` 0..10, 일반 350m·고속도로 1050m, 도로명/램프 회전 22·23·52·53으로 고속도로 판정). F1 그래프 카드 4개(BOOST·공기량·차압·배터리) 제목·값·단위·여백·모서리 통일.
+- **v3.5.6** (code 52): F1 GEAR 박스 위 `락업 ON/OFF` 옆에 `퓨얼컷 ON/OFF`. 새 PID 없이 `speed ≥ 0.5 km/h && flow < 0.05 L/h`(분석>에코 연료 차단과 같은 조건)로 판정, D8 78→86px.
+- **v3.5.7** (code 53): F1 타이어 카드 정리 — 공기압 16→22px·소수 1자리, 온도 11→13px, 헤더 `psi / °C`와 `평균 N.N psi · 편차 N.N`(`Ui.f1TireSummary`). 새 PID·항목·CSV 열 없음.
+- **검증**(2027-01-02 재실행): CoreTest **1558 checks, 0 failed**, 로그 재생 **511 checks, 0 failed**(22개 파일), ThemeShot **224 checks, 0 failed, 0 layout problems**. 버전 versionCode 53 / versionName 3.5.7, APK **206,465 bytes**, SHA-256 `4BC2E84B6A66481FC4B25118748CCE8C7864FEF8EB71515ED57ED424C83FFA8F` (MD5 `28576CBF7B943D9F257AEA47DFB98403`), 같은 소스 재빌드로 `classes.dex`·`AndroidManifest.xml`·`resources.arsc` 일치 확인. 상세는 [`docs/CHANGELOG.md`](docs/CHANGELOG.md) v3.5.3~v3.5.7 절, [`docs/SNIFF_PIDS.md`](docs/SNIFF_PIDS.md).
 
 ## v3.5.2 요약 (versionCode 48, 2026-12-31)
 

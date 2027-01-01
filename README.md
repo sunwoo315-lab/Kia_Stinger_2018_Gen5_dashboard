@@ -84,10 +84,10 @@ v3.0 화면이고, 실제 `Ui.java`를 PC 하니스에서 렌더한 그림입니
 - 자세한 사용법은 [`INSTALL.md`](INSTALL.md), [`docs/NAV_UPDATER_GUIDE.md`](docs/NAV_UPDATER_GUIDE.md). (`docs/ADB.md`는 v1 훅 역사 기록)
 
 ### 3. 대시보드 앱 (apps/)
-- Android 4.2.2(API 17)용 네이티브 대시보드 앱 `com.stinger.dashboard`. v3.5.2(versionCode 48) 릴리스 APK 포함(멀티 테마: 분석/F1/시계, HW301 CarPlay HUD·클러스터 TBT 브리지).
+- Android 4.2.2(API 17)용 네이티브 대시보드 앱 `com.stinger.dashboard`. v3.5.7(versionCode 53) 릴리스 APK 포함(멀티 테마: 분석/F1/시계, HW301 CarPlay HUD·클러스터 TBT 브리지).
 - 블루투스 ELM327(classic SPP)과 USB OBDLink EX(FTDI, Android 4.2.2 사용자 공간 USB-시리얼 드라이버)를 직접 읽습니다.
   - USB 권한 창이 없는 이 내비에서 루트 부팅 훅의 `UsbGrant`가 LGE `IUsbManager.getDeviceList(Bundle)`로 권한을 부여했으나, 최종 SD 훅(0w절)에서는 제거했습니다.
-- 표시 값 52개: RPM·속도·기어/락업·크랭크 토크(22ED05, [추정·강함])·부스트(`010B` MAP − `0133` 대기압)·MAF(`0110`)·냉각수·미션오일·엔진 오일(CAN `0x492`)·소모량/연비(시동 후 연비·계기판 평균 연비 분리)·DPF 잔량/황(22ED29)/온도/차압/재생 판정·TPMS 4바퀴·배터리·외기온·드라이브 모드·엔진 그룹 9개 등(v3.4.7에서 turbo 삭제).
+- 표시 값 53개: RPM·속도·기어/락업·크랭크 토크(22ED05, [추정·강함])·부스트(`010B` MAP − `0133` 대기압)·MAF(`0110`)·냉각수·미션오일·엔진 오일(CAN `0x492`)·소모량/연비(시동 후 연비·계기판 평균 연비 분리)·DPF 잔량/황(22ED29)/온도/차압/재생 판정·TPMS 4바퀴·배터리·외기온·연료온도(22ED01 d[27], [추정])·드라이브 모드·엔진 그룹 9개 등(v3.4.7에서 turbo 삭제).
 - 주행/신호 로그 기록과 SD 자동 복사, 스팅어 엠블럼 플로팅 진입점 포함.
 - 다른 OBD 진단기 공존: 응답에 남의 프레임이 섞이면 능동 요청을 멈추고 ATMA로 엿듣습니다. v3.3은 전체 CAN(ATMA ALL, ATCM000 마스크 0)을 받아 0x316 RPM·0x329 냉각수·0x492 부스트/오일을 읽고 `obd raw`를 기록합니다. v3.4.3부터 연결 직후·주기 600ms 무송신 엿보기(`ATCFC0` 필수)로 상대 요청을 감지하면 그 연결은 SNIFF 고정(능동 재시도 없음, 불가 시 SILENT 무송신 대기)이고, 12-30 실차에서 몬스터게이지 요청 감지→고정·우리 송신 0건을 확인했습니다. v3.4.4는 엿듣기 중 냉각수(`22ED01` d11·`22E0F1` d8)·부스트(`22ED01` d25)·배기가스 온도(`22ED03` d38, 근사)·페달(`22ED01` d14, 추정)을 채웁니다. 상세·항목별 표는 [`apps/docs/DOUBLE_OBD.md`](apps/docs/DOUBLE_OBD.md), [`apps/docs/SNIFF_PIDS.md`](apps/docs/SNIFF_PIDS.md).
 - UI 강화(v2.3~v3.0): `신호 확인 → 연결`에서 켜면 RPM 오름/내림·고회전과 부스트·DPF 잔량 바·숫자, 에코 화면이 수치에 따라 색·끝 띠·잔상으로 강조됩니다(기본 꺼짐, 설정 저장). 디젤 기준(RPM 2200부터 주황·3000부터 빨강, DPF 잔량 16 g부터 빨강, 냉각수 85~95°C 정상).
@@ -109,6 +109,7 @@ v3.0 화면이고, 실제 `Ui.java`를 PC 하니스에서 렌더한 그림입니
 - v3.4.10: 저녁 로그 재점검 — v3.4.9 연료 필터 검증(0.5L 이상 변동 0회), `22ED05` d[22] 기어 단수[검증], `obd raw` 12000줄 상한 뒤 완성 응답을 `obd msg`로 key별 1초 1개·최대 30000줄 기록 — CoreTest 1241 checks, 로그 재생 487 checks, ThemeShot 154 checks.
 - v3.4.11: 상세 로그(`obd raw`/`obd msg`) 연결당 10분 제한 — SD 부하 실측(주행 CSV 50분≈0.4MB, sig≈5.9MB/일, 여유 19.6GB) 후 상세 기록만 제한. CoreTest 1241·로그 재생 487·ThemeShot 154 checks.
 - v3.4.12~v3.5.2: **HW301 CarPlay 경로 안내 HUD** — UDP 38888 `STG1` iAP2 Route Guidance를 파싱해 HUD 오버레이로 표시하고 클러스터 TBT(`0x4d1`/`0x4e0`/`0x4d0`) 브리지로 전달. HUD 거리 단위(`km/mi/m/yd/ft`) 보완, 노래 위젯 제거(파서·`hud.log`만 유지), SD `stinger_log.sh`가 `hud.log` 복사, F1 드라이브 모드 매핑 수정(0=COMFORT, 1=SPORT, 2=ECO, 3=SPORT+, 4=CUSTOM, 5=SMART, 6=N MODE, 7=SNOW, 8=ECO+). CoreTest 1506·로그 재생 487·ThemeShot 215 checks.
+- v3.5.3~v3.5.7: F1 연료온도 타일(항목 53개·CSV 61열)·GEAR 박스 2×2(부하량·마력·순간분사량·순간 토크)·DPF/주행정보 카드 통일·퓨얼컷 표시·타이어 카드 평균/편차, 클러스터 TBT(`ClusterTbt`: 거리 문자열 파싱·방향각 코드·접근 바 레벨 0~10, 로딩 숨김·2초 디바운스). CoreTest 1558·로그 재생 511(22개 파일)·ThemeShot 224 checks.
 - 부팅 훅 최종 정리(APK 변경 없음): ADB_ON 기능·test 훅·root 프로브·USB OBD helper 제거. 정상 부팅은 USB를 건드리지 않고(`host already ok`), 이전 ADB_ON 잔여 상태만 부팅 초기에 1회 정리합니다. `stinger_log.sh`와 앱 설치·실행은 유지. SD `ADB_ON` 삭제, 최종 훅 SHA-256 `68A610CE…`.
 - ADB 직결 진단(2026-12-29): 내비 MICOM UART에서 `0x88xx` 없음, `TMU_ASK_CAN_DATA(0x0723)`·`ASK_CAN_DATA(0x8222)` 무응답, IVI 서비스에 엔진 OBD 경로 없음. 실차 MICOM 02.04.21(버전 바이트 `02 04 15`의 `0x15`=21) 표기 정정, 게이트 분석은 실차 02.04.21 기준 유효.
 - 자세한 기능·요청 타임테이블·빌드/설치·실차 검증·화면 상태는 [`apps/README.md`](apps/README.md), [`apps/docs/CHANGELOG.md`](apps/docs/CHANGELOG.md) 6절, [`apps/docs/VEHICLE_TEST.md`](apps/docs/VEHICLE_TEST.md).
@@ -143,6 +144,7 @@ v3.0 화면이고, 실제 `Ui.java`를 PC 하니스에서 렌더한 그림입니
 - 앱 v3.4.10: 저녁 로그 재점검·`22ED05` d22 기어[검증]·원문 상한 뒤 `obd msg` 요약 — CoreTest 1241 checks, 로그 재생 487 checks, ThemeShot 154 checks
 - 앱 v3.4.11: 상세 로그 10분 제한(주행 CSV·이벤트·sniff 고정 유지) — CoreTest 1241 checks, 로그 재생 487 checks, ThemeShot 154 checks
 - 앱 v3.5.2: HW301 CarPlay HUD·클러스터 TBT 브리지·HUD 거리 단위 보완·F1 드라이브 모드 매핑 수정 — CoreTest 1506 checks, 로그 재생 487 checks, ThemeShot 215 checks; HUD 실차·클러스터 코드 매핑은 추가 확인 필요
+- 앱 v3.5.3~v3.5.7: F1 연료온도 타일·GEAR 2×2·카드 통일·퓨얼컷·타이어 카드, `ClusterTbt` 거리/방향/접근 바 보정 — CoreTest 1558 checks, 로그 재생 511 checks(22개 파일), ThemeShot 224 checks; 클러스터 TBT 보정은 01-01 실차 hud.log 확인분, F1 표시는 ThemeShot 렌더 확인
 - 부팅 훅: ADB_ON/test/root probe 제거, 정상 부팅은 USB를 건드리지 않음(`host already ok`), 이전 ADB_ON 잔여 상태만 1회 정리 — 12-30 최종 훅 실행(`host already ok`)·v3.4.4 설치/실행 확인
 - ADB 직결 진단: MICOM UART `0x88xx` 0건, `0x0723`/`0x8222` 무응답, IVI 서비스 엔진 OBD API 없음; MICOM 02.04.21 표기 정정
 - 상세 수치: [`VALIDATION.json`](VALIDATION.json), [`rom/build/MANIFEST_V1.json`](rom/build/MANIFEST_V1.json)

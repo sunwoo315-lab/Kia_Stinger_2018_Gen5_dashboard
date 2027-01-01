@@ -288,7 +288,8 @@ public final class Hud {
     /** 지금 화면에 그릴 값. now는 elapsedRealtime(ms)이거나 같은 시계의 연속 값. */
     public synchronized Snap snap(long now) {
         boolean fresh = at != 0 && now >= at && now - at <= STALE_MS;
-        boolean active = routeState > 0 && fresh;
+        // 3(경로 계산 중), 4(위치 찾는 중)는 아직 안내가 없어서 표시하지 않는다.
+        boolean active = fresh && (routeState == 1 || routeState == 2 || routeState == 5 || routeState == 6);
         Man m = activeIndex >= 0 ? mans.get(activeIndex) : null;
         if (m == null && lastManIndex >= 0) m = mans.get(lastManIndex);
         int type = m != null ? m.type : TYPE_NOT_SET;
