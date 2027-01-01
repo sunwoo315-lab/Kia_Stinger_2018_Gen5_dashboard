@@ -3,6 +3,7 @@ package com.stinger.dashboard;
 import android.content.Context;
 import android.util.Log;
 
+import com.stinger.dashboard.core.ClusterTbt;
 import com.stinger.dashboard.core.Hud;
 
 import java.io.ByteArrayOutputStream;
@@ -41,8 +42,9 @@ final class HudBridge {
     private Method send;
     private Constructor<?> newPe02, newTpRx;
 
+    private static final long CLEAR_HOLD_MS = 2000; // 경로 계산 중 0/3 깜빡임은 2초 동안 무시
     private String lastD1Key = "", lastTurn = "", lastDest = "";
-    private long lastD1At;
+    private long lastActiveAt;
     private boolean wasActive;
 
     HudBridge(Context c, HudLog log) {
@@ -55,9 +57,12 @@ final class HudBridge {
         if (s == null) return;
         if (!ensureInit()) return;
         try {
-            if (!s.active) {
-                if (wasActive) {
-                    sendD1(DISPLAY_NO_SYMBOL, 0, 0, 0, 0);
+            // 경로 로딩(3)·위치 탐색(4)은 아직 표시할 안내가 아니고, 0(경로 없음)도 계산 중 잠깐씩 온다.
+            boolean active = s.active && s.routeState != 3 && s.routeState != 4;
+            if (!active) {
+                // 실제 종료라면 2초 뒤에 지운다. 그 안에 다시 안내가 오면 화면을 유지해 깜빡이지 않는다.
+                if (wasActive && now - lastActiveAt >= CLEAR_HOLD_MS) {
+                    sendD1(DISPLAY_NO_SYMBOL, 0, 0, 0, 0, 0);
                     sendTurnText("");
                     sendDestText("");
                     log.bridge("clear");
@@ -66,32 +71,24 @@ final class HudBridge {
                 }
                 return;
             }
+            lastActiveAt = now;
 
             int kind = iconKind(s.type);
             int display = displayType(s, kind);
-            int direction = direction(s.type, kind);
-            int scale = unitToScale(s.rawUnit);
-            long raw = s.rawDistance;
-            int whole = 0, frac = 0;
-            if (raw >= 0) {
-                // 클러스터 필드는 정수부(16bit)+소수 1자리(4bit)다. iAP2 값은 정수 단위이므로 소수는 0.
-                if (scale == 0 && raw > 65535) { // 미터가 너무 크면 km로 환산
-                    scale = 1;
-                    raw = (raw + 500) / 1000;
-                }
-                whole = (int) Math.min(65535L, Math.max(0L, raw));
-            }
-            String key = display + "|" + direction + "|" + whole + "|" + frac + "|" + scale + "|" + s.routeState;
+            int direction = ClusterTbt.direction(s.type, kind);
+            ClusterTbt.Dist d = ClusterTbt.parseDistance(s.distance, s.rawDistance, s.rawUnit);
+            int whole = d.whole, frac = d.frac, scale = d.scale;
+            boolean highway = ClusterTbt.isHighway(s.road, s.type);
+            int bar = ClusterTbt.barLevel(d, highway);
+            String key = display + "|" + direction + "|" + whole + "|" + frac + "|" + scale + "|" + bar;
             boolean changed = !key.equals(lastD1Key);
-            if (changed || now - lastD1At >= 1000) {
-                sendD1(display, direction, whole, frac, scale);
+            // 클러스터는 마지막 프레임을 유지하므로 내용이 바뀔 때만 보낸다(같은 프레임 반복 전송이 깜빡임 원인).
+            if (changed) {
+                sendD1(display, direction, whole, frac, scale, bar);
                 lastD1Key = key;
-                lastD1At = now;
-                if (!wasActive || changed) {
-                    log.bridge("d1 active=1 route=" + s.routeState + " type=" + s.type +
-                        " display=" + display + " dir=" + direction + " dist=" + whole + "." + frac +
-                        " scale=" + scale + " road=" + oneLine(s.road) + " dest=" + oneLine(s.destination));
-                }
+                log.bridge("d1 active=1 route=" + s.routeState + " type=" + s.type +
+                    " display=" + display + " dir=" + direction + " dist=" + whole + "." + frac +
+                    " scale=" + scale + " bar=" + bar + " road=" + oneLine(s.road) + " dest=" + oneLine(s.destination));
             }
             wasActive = true;
 
@@ -116,24 +113,6 @@ final class HudBridge {
         }
     }
 
-    /**
-     * iAP2 ManeuverType을 클러스터 tbtDirection으로 변환.
-     * 클러스터 턴 코드표는 아직 실차 미검증이라, 우선 HuNaviP00/CanHuScc01의
-     * NextTurnType(0 DEFAULT, 1 STRAIGHT, 2 RIGHT, 3 LEFT, 6 U_TURN, 11 ROTARY_ENTRY)을 사용한다.
-     */
-    private static int direction(int type, int kind) {
-        switch (kind) {
-            case 1: return 3;  // left
-            case 2: return 2;  // right
-            case 3: return 1;  // slight left -> straight (초기값)
-            case 4: return 1;  // slight right -> straight (초기값)
-            case 5: return 6;  // U-turn
-            case 6: return 11; // rotary
-            case 7: return 0;  // destination
-            default: return 1; // straight/default
-        }
-    }
-
     /** HudWindow.iconKind와 동일한 iAP2 ManeuverType 분류. */
     private static int iconKind(int t) {
         switch (t) {
@@ -150,19 +129,7 @@ final class HudBridge {
         }
     }
 
-    /** iAP2 UNIT_*(0 km,1 mile,2 m,3 yard,4 feet) -> 클러스터 tbtScale(0 m,1 km,2 mile,3 feet,4 yard) */
-    private static int unitToScale(int u) {
-        switch (u) {
-            case Hud.UNIT_KM: return 1;
-            case Hud.UNIT_MILES: return 2;
-            case Hud.UNIT_METERS: return 0;
-            case Hud.UNIT_YARDS: return 4;
-            case Hud.UNIT_FEET: return 3;
-            default: return 0;
-        }
-    }
-
-    private void sendD1(int display, int direction, int whole, int frac, int scale) throws Exception {
+    private void sendD1(int display, int direction, int whole, int frac, int scale, int bar) throws Exception {
         Object m = newPe02.newInstance();
         setInt(m, "setTbtDisplayType", display);
         setInt(m, "setTbtSideStreet", 0xFFFF);
@@ -171,7 +138,8 @@ final class HudBridge {
         setInt(m, "setTbtDistanceToTurnPoint", frac);
         setInt(m, "setTbtCombinedSideStreet", 0);
         setInt(m, "setTbtScale", scale);
-        setInt(m, "setTbtBarGraphLevel", 0);
+        // 우측 세로 바: 다음 회전까지 남은 거리 비율 0..10 (일반 350m, 고속도로 1050m 기준)
+        setInt(m, "setTbtBarGraphLevel", bar);
         send.invoke(manager, m);
     }
 

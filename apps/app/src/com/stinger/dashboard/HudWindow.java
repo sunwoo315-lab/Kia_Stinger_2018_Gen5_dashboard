@@ -28,7 +28,7 @@ final class HudWindow extends View {
     /** 중앙 그래프와 같은 좌우 폭(248px)으로 줄인 HUD. */
     static final int W = 248, H = 100;
     private static final int TOP_BAR = 48, EDGE = 4, SLOP = 12, ICON = 80;
-    private static final long DOUBLE_TAP_MS = 320;
+    private static final long DOUBLE_TAP_MS = 320, HIDE_HOLD_MS = 2000;
 
     private final Core core;
     private final WindowManager wm;
@@ -44,7 +44,8 @@ final class HudWindow extends View {
     private int fromX, fromY;
     private String drawn = "";
     private String dismissed = "";
-    private long lastTapAt, failAt = -1;
+    private Hud.Snap lastSnap;
+    private long lastActiveAt, lastTapAt, failAt = -1;
 
     HudWindow(Context c) {
         super(c);
@@ -58,12 +59,22 @@ final class HudWindow extends View {
     }
 
     void update() {
-        Hud.Snap s = core.hud.snap(SystemClock.elapsedRealtime());
+        long now = SystemClock.elapsedRealtime();
+        Hud.Snap s = core.hud.snap(now);
         if (!s.active) {
-            dismissed = "";
-            snap = null;
-            if (added) hide();
-            return;
+            // 경로 재계산 때 0/3 상태가 잠깐 오가도 2초 동안은 마지막 안내를 유지해 깜빡이지 않게 한다.
+            if (lastSnap != null && now - lastActiveAt < HIDE_HOLD_MS) {
+                s = lastSnap;
+            } else {
+                dismissed = "";
+                snap = null;
+                lastSnap = null;
+                if (added) hide();
+                return;
+            }
+        } else {
+            lastActiveAt = now;
+            lastSnap = s;
         }
         // 탭으로 닫은 안내는 다음 회전/도로가 바뀔 때까지 다시 띄우지 않는다 (거리 숫자 갱신만으로는 안 뜸).
         String dk = dismissKey(s);
@@ -90,7 +101,6 @@ final class HudWindow extends View {
             if (added) wm.updateViewLayout(this, lp);
         }
         if (!added) {
-            long now = SystemClock.elapsedRealtime();
             if (failAt >= 0 && now - failAt < 10000) return;
             place();
             try {

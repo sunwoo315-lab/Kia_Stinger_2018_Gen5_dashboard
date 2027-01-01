@@ -170,7 +170,7 @@ public final class ThemeShot {
         // F1 상단 시각 옆에 년도·날짜·요일
         boolean f1d = shows("2026-") || shows("2027-") || shows("2028-");
         ok("f1 top has date", f1d);
-        ok("f1 shows dpf and drive together", hasText("잔량") && shows("SPEED") && shows("락업") && shows("차압") && shows("타이어") && shows("배터리"));
+        ok("f1 shows dpf and drive together", hasText("DPF 잔량") && shows("SPEED") && shows("락업") && shows("차압") && shows("타이어") && shows("배터리"));
         // ---- F1 2번 페이지: 맨 위 왼쪽 F1을 누르면 넘어간다. 가운데 축 위=속도(반투명 흰색 엔진 부하 fill 겹침)·아래=RPM(초록 토크 선 겹침), 시간은 오른쪽(지금)→왼쪽(3분 전).
         tap("tab:" + Theme.PAGE_F1_TRACE);
         ok("f1 F1 button goes to page 2 (trace)", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_TRACE)));
@@ -274,6 +274,9 @@ public final class ThemeShot {
         run(3000);
         ok("f1 lock text", shows("락업") && shows("ON"));
         ok("f1 cc/min text", shows("cc/m") && shows("순간분사량"));
+        ok("f1 gear load/hp labels", shows("부하량") && shows("마력"));
+        ok("f1 fuel cut label", hasText("퓨얼컷"));
+        ok("f1 fuel cut rule", Ui.fuelCut(0, 60) && !Ui.fuelCut(0, 0) && !Ui.fuelCut(.5, 60) && !Ui.fuelCut(Double.NaN, 60) && Ui.fuelCut(.04, .5));
         ok("f1 drive mode chip", shows("SMART") && !shows("드라이브"));
         // LGE IVI GwHuPe00$DrivingModeStateNew: 0 COMFORT, 1 SPORT, 2 ECO, 3 SPORT+, 4 CUSTOM, 5 SMART,
         // 6 N MODE, 7 SNOW, 8 ECO+ (이 차 로그엔 0/1/2/4/5만 온다)
@@ -303,24 +306,44 @@ public final class ThemeShot {
         ok("f1 drive code 1 is SPORT", hasText("SPORT") && !shows("드라이브"));
         core().model.frame(0x84FA, new byte[] {0, 0, 0, 0, 0, 0, 1, 0x50}, Loop.now);
         ok("f1 clock in top (HH:mm)", shows("SPEED") && shows("락업"));
-        // 타일 순서: 미션오일 -> 냉각수 -> 흡기/외기 (왼쪽 작은 타일 3개), 가운데 그래프 BOOST -> 공기량 -> 차압 -> 배터리
+        // 타일 순서: 미션오일 -> 냉각수 -> 흡기/외기 -> 연료온도 (왼쪽 작은 타일 4개), 가운데 그래프 BOOST -> 공기량 -> 차압 -> 배터리
         Canvas tc = draw(null);
-        int iAtf = -1, iCool = -1, iIO = -1, iBoost = -1, iMaf = -1, iDp = -1, iBat = -1;
+        int iAtf = -1, iCool = -1, iIO = -1, iFuel = -1, iBoost = -1, iMaf = -1, iDp = -1, iBat = -1;
+        Canvas.T lockT = null, gearT = null, cutT = null;
+        String gearNow = core().model.gear();
         for (int i = 0; i < tc.texts.size(); i++) {
-            String ts = tc.texts.get(i).s;
+            Canvas.T ci = tc.texts.get(i);
+            String ts = ci.s;
             if (ts.equals("미션오일") && iAtf < 0) iAtf = i;
             if (ts.equals("냉각수") && iCool < 0) iCool = i;
-            if (ts.equals("흡기온/외기온")) iIO = i;
+            if (ts.equals("흡기/외기")) iIO = i;
+            if (ts.equals("연료온도")) iFuel = i;
             if (ts.equals("BOOST")) iBoost = i;
             if (ts.equals("공기량")) iMaf = i;
             if (ts.equals("차압") && iDp < 0) iDp = i;
             if (ts.equals("배터리")) iBat = i;
+            if (ts.equals("락업") && lockT == null) lockT = ci;
+            if (ts.equals("퓨얼컷") && cutT == null) cutT = ci;
+            if (gearNow != null && ts.equals(gearNow) && gearT == null) gearT = ci;
         }
-        ok("f1 tile order", iAtf >= 0 && iCool > iAtf && iIO > iCool);
+        ok("f1 tile order", iAtf >= 0 && iCool > iAtf && iIO > iCool && iFuel > iIO);
+        ok("f1 lock above gear", lockT != null && gearT != null && lockT.r.getMaxY() <= gearT.r.getMinY() + 1);
+        ok("f1 lock and fuelcut side by side", lockT != null && cutT != null && lockT.r.getMaxX() < cutT.r.getMinX() && Math.abs(lockT.r.getMinY() - cutT.r.getMinY()) < 2);
+        ok("f1 fuel temp tile", hasText("연료온도") && !hasText("흡기온/외기온"));
         ok("f1 center graph order", iBoost >= 0 && iMaf > iBoost && iDp > iMaf && iBat > iDp);
         ok("f1 boost in center (BOOST card)", shows("BOOST"));
         ok("f1 gear injection and torque 2 rows", shows("순간분사량") && shows("순간 토크"));
-        ok("f1 dpf 2x3 and trip 2x3", hasText("전단") && hasText("남은") && hasText("가능거리") && hasText("차압") && hasText("주행") && hasText("연료"));
+        // 부하량 75%(191) · 순간토크 437.6Nm(186) @1850rpm → 마력 115 PS
+        byte[] gvC = new byte[33]; gvC[30] = (byte) 186; core().model.frame(com.stinger.dashboard.core.Obd.CRANK, gvC, Loop.now);
+        byte[] gvL = new byte[1]; gvL[0] = (byte) 191; core().model.frame(com.stinger.dashboard.core.Obd.LOAD, gvL, Loop.now);
+        ok("f1 gear load 75 hp 115", hasText("75") && hasText("115") && hasText("PS") && hasText("%"));
+        // 퓨얼컷: 주행 중(62km/h) 순간 소모량 0(015E=0)이면 락업 ON + 퓨얼컷 ON 두 개, 아니면 하나
+        core().model.frame(com.stinger.dashboard.core.Obd.FLOW, new byte[] {0, 0}, Loop.now);
+        Canvas tf = draw(null);
+        int ons = 0, offs = 0;
+        for (Canvas.T x : tf.texts) { if (x.s.equals("ON")) ons++; if (x.s.equals("OFF")) offs++; }
+        ok("f1 fuel cut ON with zero flow", ons == 2 && offs == 0);
+        ok("f1 dpf 2x3 and trip 2x3", hasText("DPF 전단") && hasText("남은 연료") && hasText("주행 가능거리") && hasText("차압") && hasText("주행거리") && hasText("평균 연비"));
         byte[] since = new byte[40];
         since[38] = (byte) 50; // 50*4.7098+99 = 334.49 -> 334
         core().model.frame(com.stinger.dashboard.core.Obd.SINCE, since, Loop.now);
@@ -441,34 +464,35 @@ public final class ThemeShot {
         setField(ui(), "f1MafHead", 0);
         draw("t_f1_mafgraph");
         ok("f1 maf graph title", shows("공기량"));
-        // 주행거리/시간 타일: 오른쪽(속도 게이지 아래)에 있고, 이름은 왼쪽 2줄·값은 오른쪽
+        // 주행정보 2×3: DPF 카드와 같은 라벨 한 줄 위 / 값 22px 아래, 3열(주행거리·평균 연비·남은 연료 / 주행 시간·소모 연료량·주행 가능거리)
         Canvas tt = draw(null);
-        Canvas.T cSpeed = null, cDist = null, cTime = null;
+        Canvas.T cSpeed = null, cDist = null, cEco = null, cFuel = null, cTime = null, cUsed = null, cDte = null;
         for (Canvas.T t : tt.texts) {
             if (t.s.equals("SPEED")) cSpeed = t;
-            if (t.s.equals("거리")) cDist = t;
-            if (t.s.equals("시간")) cTime = t;
+            if (t.s.equals("주행거리")) cDist = t;
+            if (t.s.equals("평균 연비")) cEco = t;
+            if (t.s.equals("남은 연료")) cFuel = t;
+            if (t.s.equals("주행 시간")) cTime = t;
+            if (t.s.equals("소모 연료량")) cUsed = t;
+            if (t.s.equals("주행 가능거리")) cDte = t;
         }
-        ok("f1 trip tile under speed gauge", cSpeed != null && cDist != null && cTime != null
+        ok("f1 trip labels under speed gauge", cSpeed != null && cDist != null && cTime != null
             && cDist.r.getMinX() > 500 && cTime.r.getMinY() > cDist.r.getMinY());
-        // 평균연비(위)/소모연료량(아래)는 둘째 칸
-        Canvas.T cEco = null, cUsed = null;
-        for (Canvas.T t : tt.texts) {
-            if (t.s.equals("연비")) cEco = t;
-            if (t.s.equals("연료량")) cUsed = t;
-        }
-        ok("f1 trip has eco and used", cEco != null && cUsed != null);
-        ok("f1 eco above used", cEco != null && cUsed != null && cEco.r.getMinY() < cUsed.r.getMinY());
-        ok("f1 eco/used right of trip info", cEco != null && cUsed != null && cDist != null
-            && cEco.r.getMinX() > cDist.r.getMaxX() && cUsed.r.getMinX() > cTime.r.getMaxX());
+        ok("f1 trip 3 columns top", cDist != null && cEco != null && cFuel != null
+            && cDist.r.getMaxX() < cEco.r.getMinX() && cEco.r.getMaxX() < cFuel.r.getMinX());
+        ok("f1 trip 3 columns bottom", cTime != null && cUsed != null && cDte != null
+            && cTime.r.getMaxX() < cUsed.r.getMinX() && cUsed.r.getMaxX() < cDte.r.getMinX()
+            && cUsed.r.getMinY() > cEco.r.getMinY());
+        ok("f1 dist text drops decimal >=100", "99.9".equals(Ui.f1DistText(99.94)) && "100".equals(Ui.f1DistText(100.1))
+            && "221".equals(Ui.f1DistText(221.5)) && "100".equals(Ui.f1DistText(99.96)) && Ui.f1DistText(Double.NaN) == null);
         // DPF 구역에 흡기가 없고, 잔량 바(재생 시도 기준선)가 없어졌는지: 글자로 확인
-        ok("f1 dpf area has no intake", !shows("흡기 ") || shows("흡기온/외기온"));
+        ok("f1 dpf area has no intake", !shows("흡기 ") || shows("흡기/외기"));
         // 맨 아래 4블록: ① DPF 잔량/온도·재생 후 주행/황 ② 차압 그래프 ③ 타이어 공기압·온도 ④ 배터리 그래프
         Canvas tb = draw(null);
         Canvas.T cDpf = null, cDp = null, cTp = null, cBat = null;
         boolean hasPosLabel = false;
         for (Canvas.T t : tb.texts) {
-            if (t.s.equals("잔량")) cDpf = t;
+            if (t.s.equals("DPF 잔량")) cDpf = t;
             if (t.s.equals("차압") && cDp == null) cDp = t;
             if (t.s.equals("타이어")) cTp = t;
             if (t.s.equals("배터리")) cBat = t;
@@ -479,7 +503,7 @@ public final class ThemeShot {
         ok("f1 center column battery below dp", cDp != null && cBat != null && cTp != null
             && cBat.r.getMinY() > cDp.r.getMinY() && cBat.r.getMinX() < cTp.r.getMinX());
         ok("f1 tire has no position labels", !hasPosLabel);
-        // 타이어 값(공기압+온도)이 들어왔을 때 34 25° 형태로 보이는지: 22C00B TPMS 프레임(앞왼 34 psi/25°C)을 넣어 확인
+        // 타이어 값(공기압 소수 1자리+온도)이 들어왔을 때 34.0 25° 형태로 보이는지: 22C00B TPMS 프레임(앞왼 34.0 psi/25°C)을 넣어 확인
         byte[] tpms = new byte[29];
         java.util.Arrays.fill(tpms, (byte) 0xFF);
         tpms[3] = (byte) 0x80;
@@ -491,7 +515,8 @@ public final class ThemeShot {
         }
         core().model.frame(com.stinger.dashboard.core.Obd.TPMS_REQ, tpms, Loop.now);
         draw("t_f1_tire");
-        ok("f1 tire shows pressure and temp", shows("34") && shows("25°"));
+        ok("f1 tire shows pressure (1 decimal) and temp", shows("34.0") && shows("25°"));
+        ok("f1 tire summary mean/spread", shows("평균 36.0 psi · 편차 5.6"));
         ok("f1 battery values V and A", shows("V") && shows("A"));
         // 배터리 그래프: 전압(10~15) + 전류(민맥스) 두 선을 한 그래프에 채워 그려 본다
         float[] bv = (float[]) getField(ui(), "f1BvHist");
