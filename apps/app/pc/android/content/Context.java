@@ -16,6 +16,7 @@ public class Context {
     public void unregisterReceiver(BroadcastReceiver r) {}
     public static final java.util.HashMap<String, BroadcastReceiver> on = new java.util.HashMap<String, BroadcastReceiver>();
 
+    public android.content.pm.PackageManager getPackageManager() { return new android.content.pm.PackageManager(); }
     public android.content.res.Resources getResources() { return new android.content.res.Resources(); }
     public android.content.res.AssetManager getAssets() { return new android.content.res.AssetManager(); }
 }

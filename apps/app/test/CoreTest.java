@@ -3059,23 +3059,35 @@ public class CoreTest {
         is("dyno rpm 1049", 1000, Dyno.rpmBand(1049));
         is("dyno rpm 1950", 2000, Dyno.rpmBand(1950));
         is("dyno rpm 2049", 2000, Dyno.rpmBand(2049));
-        is("dyno rpm 4549", 4500, Dyno.rpmBand(4549));
+        is("dyno rpm 4000", 4000, Dyno.rpmBand(4000));
+        is("dyno rpm 4001 high 4250", 4250, Dyno.rpmBand(4001));
+        is("dyno rpm 4250 high", 4250, Dyno.rpmBand(4250));
+        is("dyno rpm 4350 high 4500", 4500, Dyno.rpmBand(4350));
+        is("dyno rpm 4549 high 4750", 4750, Dyno.rpmBand(4549));
+        is("dyno rpm 5500 high max", 5500, Dyno.rpmBand(5500));
         is("dyno rpm 949 ignore", -1, Dyno.rpmBand(949));
-        is("dyno rpm 4550 ignore", -1, Dyno.rpmBand(4550));
+        is("dyno rpm 5501 ignore", -1, Dyno.rpmBand(5501));
         is("dyno rpm NaN ignore", -1, Dyno.rpmBand(Double.NaN));
         is("dyno load 0 L1", 0, Dyno.loadBand(0));
         is("dyno load 49.9 L1", 0, Dyno.loadBand(49.9));
         is("dyno load 50 L2", 1, Dyno.loadBand(50));
         is("dyno load 79.9 L2", 1, Dyno.loadBand(79.9));
         is("dyno load 80 L3", 2, Dyno.loadBand(80));
-        is("dyno load 100 L3", 2, Dyno.loadBand(100));
+        is("dyno load 89.9 L3", 2, Dyno.loadBand(89.9));
+        is("dyno load 90 L4", 3, Dyno.loadBand(90));
+        is("dyno load 100 L4", 3, Dyno.loadBand(100));
         is("dyno load 101 ignore", -1, Dyno.loadBand(101));
         is("dyno load -1 ignore", -1, Dyno.loadBand(-1));
-        is("dyno load names", "L1,L2,L3", Dyno.loadBandName(0) + "," + Dyno.loadBandName(1) + "," + Dyno.loadBandName(2));
-        is("dyno parse band", 2, Dyno.parseLoadBand("L3"));
+        is("dyno load names", "L1,L2,L3,L4", Dyno.loadBandName(0) + "," + Dyno.loadBandName(1) + "," + Dyno.loadBandName(2) + "," + Dyno.loadBandName(3));
+        is("dyno parse band", 3, Dyno.parseLoadBand("L4"));
+        is("dyno parse band L3", 2, Dyno.parseLoadBand("L3"));
+        is("dyno high load bands", true, Dyno.highLoad(2) && Dyno.highLoad(3) && !Dyno.highLoad(1));
         is("dyno file name", "dyno_2026-12.csv", Dyno.fileName("2026-12"));
-        is("dyno bucket count", 108, Dyno.CELLS);
-        is("dyno range", "1000..4500", Dyno.RPM_FIRST + ".." + Dyno.RPM_LAST);
+        is("dyno bucket count", 148, Dyno.CELLS);
+        is("dyno range", "1000..4000", Dyno.RPM_FIRST + ".." + Dyno.RPM_LAST);
+        is("dyno high range", "4250..5500/250", Dyno.HIGH_FIRST + ".." + Dyno.HIGH_LAST + "/" + Dyno.HIGH_STEP);
+        is("dyno bands", 37, Dyno.RPM_BANDS);
+        is("dyno rpmAt high", 4500, Dyno.rpmAt(Dyno.rpmIndex(4500)));
         is("dyno filter constants", "500,40.0,3", Dyno.SHIFT_HOLD_MS + "," + Dyno.LOAD_JUMP + "," + Dyno.MIN_HITS);
 
         d.clear();
@@ -3116,15 +3128,20 @@ public class CoreTest {
         is("dyno load jump L2", 1L, d.hits(ri, 1));
         is("dyno load jump total", 2L, d.totalHits());
 
-        // 고부하(WOT, L3)는 변속·팁인 급변 프레임도 버리지 않고, 1회부터 보인다
+        // 고부하(L3·L4, 부하 80% 이상)는 변속·팁인 급변 프레임도 버리지 않고, 1회부터 보인다
         d.clear();
         is("dyno wot start", true, d.add(2000, 30, 400, 40, 10000, "D5"));
         is("dyno wot shift kept", true, d.add(3800, 90, 360, 195, 12000, "D4"));
         is("dyno wot load jump kept", true, d.add(4000, 99, 350, 199, 14000, "D4"));
         is("dyno wot hits", 3L, d.totalHits());
         is("dyno visible L1 needs 3", false, d.visible(10, 0));
-        is("dyno visible L3 needs 1", true, d.visible(28, 2) && d.visible(30, 2));
+        is("dyno visible L4 needs 1", true, d.visible(28, 3) && d.visible(30, 3));
         is("dyno wot min hits constant", 1, Dyno.MIN_HITS_WOT);
+        // L3(80~90)도 고부하 대역: 변속 직후 프레임을 버리지 않고 1회부터 보인다
+        d.clear();
+        is("dyno l3 shift start", true, d.add(2000, 30, 400, 40, 20000, "D5"));
+        is("dyno l3 shift kept", true, d.add(2800, 85, 400, 159, 22000, "D4"));
+        is("dyno visible L3 needs 1", true, d.visible(18, 2));
 
         // CSV 왕복
         d.clear();
@@ -3132,12 +3149,13 @@ public class CoreTest {
         d.add(2000, 60, 420, 44, 3000, "D5");
         d.add(2000, 60, 440, 48, 5000, "D5");
         d.add(3000, 85, 450, 192.2, 7000, "D5");
+        d.add(3500, 95, 300, 149.5, 8000, "D5");
         String csv = d.toCsv("2026-12");
         String[] lines = csv.trim().split("\r?\n");
         is("dyno csv header", Dyno.HEADER, lines[0]);
-        is("dyno csv 108 rows", 109, lines.length);
+        is("dyno csv 148 rows", 149, lines.length);
         is("dyno csv first row", "2026-12,1000,L1,0,0.0,0.0,0.0,0.0", lines[1]);
-        String[] a = lines[32].split(",", -1);
+        String[] a = lines[42].split(",", -1);
         is("dyno csv row month", "2026-12", a[0]);
         is("dyno csv row rpm", "2000", a[1]);
         is("dyno csv row load", "L2", a[2]);
@@ -3147,13 +3165,28 @@ public class CoreTest {
         is("dyno csv row hp avg", "44.0", a[6]);
         is("dyno csv row hp max", "48.0", a[7]);
         Dyno e = new Dyno();
-        is("dyno csv load count", 108, e.loadCsv(csv));
+        is("dyno csv load count", 148, e.loadCsv(csv));
         is("dyno csv round hits", 3L, e.hits(10, 1));
         near("dyno csv round tq avg", 420, e.torqueAvg(10, 1), 1e-6);
         near("dyno csv round tq max", 440, e.torqueMax(10, 1), 1e-6);
         near("dyno csv round hp max", 48, e.hpMax(10, 1), 1e-6);
         is("dyno csv low cell kept", 1L, e.hits(20, 2));
+        is("dyno csv L4 kept", 1L, e.hits(25, 3));
         is("dyno csv bad rows ignored", 0, new Dyno().loadCsv(Dyno.HEADER + "\nx,1,2,3,4,5,6,7\n"));
+        // 예전 100 rpm 108줄 CSV: 4100·4200 → 4250(합침), 4350 → 4500
+        int ri4250 = Dyno.rpmIndex(4250), ri4500 = Dyno.rpmIndex(4500);
+        is("dyno new high indexes", true, ri4250 == 31 && ri4500 == 32 && Dyno.rpmAt(ri4500) == 4500);
+        Dyno old = new Dyno();
+        String oldCsv = Dyno.HEADER + "\r\n"
+            + "2026-12,4100,L3,2,300.0,310.0,150.0,160.0\r\n"
+            + "2026-12,4200,L3,1,300.0,320.0,150.0,170.0\r\n"
+            + "2026-12,4350,L3,1,290.0,290.0,140.0,140.0\r\n";
+        is("dyno old csv rows loaded", 3, old.loadCsv(oldCsv));
+        is("dyno old 4100+4200 merged 4250", 3L, old.hits(ri4250, 3));
+        near("dyno old 4250 avg", 300, old.torqueAvg(ri4250, 3), 1e-6);
+        near("dyno old 4250 max", 320, old.torqueMax(ri4250, 3), 1e-6);
+        is("dyno old 4350 -> 4500", 1L, old.hits(ri4500, 3));
+        is("dyno old L3 moves to new L4", 0L, old.hits(ri4250, 2));
     }
 
     // ---- 클러스터 TBT(0x4d1) 거리/방향 변환 ----

@@ -43,7 +43,7 @@ final class HudBridge {
     private Constructor<?> newPe02, newTpRx;
 
     private static final long CLEAR_HOLD_MS = 2000; // 경로 계산 중 0/3 깜빡임은 2초 동안 무시
-    private String lastD1Key = "", lastTurn = "", lastDest = "";
+    private String lastD1Key = "", lastTurn = "";
     private long lastActiveAt;
     private boolean wasActive;
 
@@ -64,7 +64,7 @@ final class HudBridge {
                 if (wasActive && now - lastActiveAt >= CLEAR_HOLD_MS) {
                     sendD1(DISPLAY_NO_SYMBOL, 0, 0, 0, 0, 0);
                     sendTurnText("");
-                    sendDestText("");
+                    sendDestClear();
                     log.bridge("clear");
                     wasActive = false;
                     lastD1Key = "";
@@ -90,13 +90,12 @@ final class HudBridge {
                     " display=" + display + " dir=" + direction + " dist=" + whole + "." + frac +
                     " scale=" + scale + " bar=" + bar + " road=" + oneLine(s.road) + " dest=" + oneLine(s.destination));
             }
+            if (!wasActive) sendDestClear(); // 목적지명은 보내지 않고, 이전 세션 목적지 텍스트만 비운다
             wasActive = true;
 
             String turn = s.road != null ? s.road.trim() : "";
             if (turn.length() == 0) turn = s.desc != null ? s.desc.trim() : "";
             if (turn.length() > 0) sendTurnText(turn);
-            String dest = s.destination != null ? s.destination.trim() : "";
-            if (dest.length() > 0) sendDestText(dest);
         } catch (Throwable t) {
             fail("onSnap", t);
         }
@@ -152,26 +151,10 @@ final class HudBridge {
         log.bridge("tp turn=" + oneLine(t));
     }
 
-    private void sendDestText(String text) throws Exception {
-        String t = oneText(text);
-        if (t.equals(lastDest)) return;
-        byte[] textBytes = t.getBytes(UTF16LE);
-        if (textBytes.length > 250) {
-            int maxChars = 120;
-            t = t.length() > maxChars ? t.substring(0, maxChars) : t;
-            textBytes = t.getBytes(UTF16LE);
-        }
-        ByteArrayOutputStream o = new ByteArrayOutputStream();
-        o.write(0xF4);
-        o.write(0); // destination index 0
-        if (textBytes.length > 0) {
-            o.write(textBytes, 0, textBytes.length);
-        } else {
-            o.write(0); // F4 00 00 clear
-        }
-        sendTp(o.toByteArray());
-        lastDest = t;
-        log.bridge("tp dest=" + oneLine(t));
+    /** 목적지명은 표시하지 않고, 이전에 표시됐을 수 있는 목적지 텍스트만 F4 00 00으로 지운다. */
+    private void sendDestClear() throws Exception {
+        sendTp(tpText(0xF4, ""));
+        log.bridge("tp dest clear");
     }
 
     private static byte[] tpText(int prefix, String text) {

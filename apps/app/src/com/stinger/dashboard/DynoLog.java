@@ -53,7 +53,7 @@ final class DynoLog {
         if (dyno.add(rpm, load, tq, hp, now, m.gear())) dirty = true;
     }
 
-    /** 쌓인 버킷을 이번 달 CSV 전체(108셀)로 쓴다. dirty가 아니면 아무 일도 안 한다. */
+    /** 쌓인 버킷을 이번 달 CSV 전체(148셀)로 쓴다. dirty가 아니면 아무 일도 안 한다. */
     void flush() {
         if (!dirty) return;
         dirty = false;

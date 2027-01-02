@@ -2,6 +2,7 @@ package com.stinger.dashboard;
 
 import android.app.ActivityManager;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -28,7 +29,7 @@ final class HudWindow extends View {
     /** 중앙 그래프와 같은 좌우 폭(248px)으로 줄인 HUD. */
     static final int W = 248, H = 100;
     private static final int TOP_BAR = 48, EDGE = 4, SLOP = 12, ICON = 80;
-    private static final long DOUBLE_TAP_MS = 320, HIDE_HOLD_MS = 2000;
+    private static final long DOUBLE_TAP_MS = 320, HIDE_HOLD_MS = 2000, DISMISS_FORGET_MS = 3000;
 
     private final Core core;
     private final WindowManager wm;
@@ -43,9 +44,17 @@ final class HudWindow extends View {
     private float downX, downY;
     private int fromX, fromY;
     private String drawn = "";
-    private String dismissed = "";
+    /** 더블 탭으로 닫은 목적지. 새 목적지 검색/경로 종료 전까지 이 목적지에서는 다시 띄우지 않는다. */
+    private String dismissedDest = "";
     private Hud.Snap lastSnap;
-    private long lastActiveAt, lastTapAt, failAt = -1;
+    private long lastActiveAt, lastTapAt, absentSince, failAt = -1;
+    /** 한 번 탭: 더블 탭 여부를 320ms 기다린 뒤 카플레이 화면으로 돌아간다. */
+    private final Runnable singleTap = new Runnable() {
+        @Override public void run() {
+            lastTapAt = 0;
+            openCarPlay();
+        }
+    };
 
     HudWindow(Context c) {
         super(c);
@@ -61,32 +70,53 @@ final class HudWindow extends View {
     void update() {
         long now = SystemClock.elapsedRealtime();
         Hud.Snap s = core.hud.snap(now);
+        boolean live = s.active && hasDestination(s);
+        // 더블 탭으로 닫은 목적지는 새 목적지를 검색하거나 경로가 완전히 끝날 때까지(3초 이상 없음) 다시 띄우지 않는다.
+        if (dismissedDest.length() > 0) {
+            if (live) {
+                if (!dismissedDest.equals(destOf(s))) {
+                    dismissedDest = ""; // 다른 목적지 검색 → 새 안내로 표시
+                    absentSince = 0;
+                } else {
+                    absentSince = 0;
+                    snap = null;
+                    if (added) hide();
+                    return;
+                }
+            } else {
+                if (absentSince == 0) absentSince = now;
+                if (now - absentSince < DISMISS_FORGET_MS) {
+                    snap = null;
+                    if (added) hide();
+                    return;
+                }
+                dismissedDest = ""; // 경로가 끝난 뒤 새 검색으로 간주
+                absentSince = 0;
+            }
+        }
         if (!s.active) {
             // 경로 재계산 때 0/3 상태가 잠깐 오가도 2초 동안은 마지막 안내를 유지해 깜빡이지 않게 한다.
             if (lastSnap != null && now - lastActiveAt < HIDE_HOLD_MS) {
                 s = lastSnap;
             } else {
-                dismissed = "";
                 snap = null;
                 lastSnap = null;
                 if (added) hide();
                 return;
             }
-        } else {
+        } else if (live) {
             lastActiveAt = now;
             lastSnap = s;
         }
-        // 탭으로 닫은 안내는 다음 회전/도로가 바뀔 때까지 다시 띄우지 않는다 (거리 숫자 갱신만으로는 안 뜸).
-        String dk = dismissKey(s);
-        if (dismissed.length() > 0) {
-            if (dismissed.equals(dk)) {
-                snap = null;
-                if (added) hide();
-                return;
-            }
-            dismissed = "";
+        // 목적지가 있는 카플레이 길안내일 때만 위젯을 표시한다.
+        if (!hasDestination(s)) {
+            snap = null;
+            lastSnap = null;
+            if (added) hide();
+            return;
         }
         // 대시보드가 화면에 없을 때(카플레이/내비/다른 앱이 앞에 있을 때)는 HUD를 띄우지 않는다.
+        // 카플레이가 포커스를 잃고 대시보드로 돌아오면(그리고 닫지 않았으면) 다시 표시된다.
         if (!MainActivity.front) {
             snap = null;
             if (added) hide();
@@ -117,6 +147,7 @@ final class HudWindow extends View {
     }
 
     void hide() {
+        removeCallbacks(singleTap);
         snap = null;
         drawn = "";
         if (!added) return;
@@ -143,6 +174,37 @@ final class HudWindow extends View {
         move(projection ? s.hudCpX : s.hudNaviX, projection ? s.hudCpY : s.hudNaviY);
     }
 
+    /** 카플레이 화면으로 돌아간다. 이미 실행 중인 카플레이 작업이 있으면 앞으로 가져오고, 없으면 앱을 실행한다. */
+    private void openCarPlay() {
+        try {
+            List<ActivityManager.RunningTaskInfo> tasks = am.getRunningTasks(30);
+            if (tasks != null) {
+                for (ActivityManager.RunningTaskInfo t : tasks) {
+                    if (t == null || t.topActivity == null) continue;
+                    String n = t.topActivity.flattenToString().toLowerCase(Locale.US);
+                    if (n.contains("carplay") || n.startsWith("com.lge.auto.app/")) {
+                        am.moveTaskToFront(t.id, 0);
+                        return;
+                    }
+                }
+            }
+        } catch (RuntimeException e) {
+            Log.w("StingerDash", "carplay task", e);
+        }
+        try {
+            Context c = getContext();
+            Intent i = c.getPackageManager().getLaunchIntentForPackage("com.lge.auto.app");
+            if (i != null) {
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+                c.startActivity(i);
+            } else {
+                Log.w("StingerDash", "carplay launch intent missing");
+            }
+        } catch (RuntimeException e) {
+            Log.w("StingerDash", "carplay launch", e);
+        }
+    }
+
     private void move(int x, int y) {
         int w = getResources().getDisplayMetrics().widthPixels, h = getResources().getDisplayMetrics().heightPixels;
         lp.x = Math.max(EDGE, Math.min(w - EDGE - lp.width, x));
@@ -154,9 +216,13 @@ final class HudWindow extends View {
         return s.type + "|" + s.routeState + "|" + s.distance + "|" + s.road + "|" + s.nextRoad;
     }
 
-    /** 닫기 판단용: 회전 종류·경로 상태·도로명. 남은 거리 변화만으로는 닫힌 창을 다시 열지 않는다. */
-    private static String dismissKey(Hud.Snap s) {
-        return s.routeState + "|" + s.type + "|" + s.road + "|" + s.nextRoad + "|" + s.currentRoad + "|" + s.afterRoad + "|" + s.desc;
+    private static String destOf(Hud.Snap s) {
+        return s != null && s.destination != null ? s.destination.trim() : "";
+    }
+
+    private static boolean hasDestination(Hud.Snap s) {
+        String d = destOf(s);
+        return d.length() > 0 && !"-".equals(d);
     }
 
     @Override protected void onMeasure(int w, int h) {
@@ -282,6 +348,7 @@ final class HudWindow extends View {
             case MotionEvent.ACTION_DOWN:
                 down = true;
                 drag = false;
+                removeCallbacks(singleTap);
                 downX = e.getRawX();
                 downY = e.getRawY();
                 fromX = lp.x;
@@ -309,15 +376,21 @@ final class HudWindow extends View {
                     }
                     core.model.save = true;
                 } else {
-                    // 두 번 탭하면 이번 회전 안내를 닫는다. 한 번 탭은 아무것도 하지 않는다. 다음 회전/도로가 바뀌면 다시 표시된다.
+                    // 한 번 탭: 카플레이로 돌아간다. 두 번 탭: 이번 목적지 안내를 닫는다. (320ms 안에 두 번째 탭이 오면 취소)
                     long now = SystemClock.elapsedRealtime();
                     if (now - lastTapAt <= DOUBLE_TAP_MS) {
                         lastTapAt = 0;
+                        removeCallbacks(singleTap);
                         Hud.Snap s = snap != null ? snap : core.hud.snap(now);
-                        dismissed = s != null ? dismissKey(s) : "";
+                        String d = destOf(s);
+                        if (d.length() > 0) {
+                            dismissedDest = d;
+                            absentSince = 0;
+                        }
                         hide();
                     } else {
                         lastTapAt = now;
+                        postDelayed(singleTap, DOUBLE_TAP_MS + 30);
                     }
                 }
                 return true;
