@@ -175,23 +175,30 @@ public final class ThemeShot {
         tap("tab:" + Theme.PAGE_F1_TRACE);
         ok("f1 F1 button goes to page 2 (trace)", String.valueOf(get(ui(), Ui.class, "tab")).equals(String.valueOf(Theme.PAGE_F1_TRACE)));
         draw("t_f1_p2_trace");
-        ok("f1 trace has speed and rpm charts", shows("속도") && shows("RPM") && shows("km/h"));
+        ok("f1 trace has speed and rpm charts", shows("속도") && shows("RPM") && shows("km/h") && shows("토크") && shows("부스트"));
         ok("f1 trace has time labels", shows("3분 전") && shows("1:30 전") && shows("지금"));
         ok("f1 trace no tab bar", !ui().has("tab:" + Theme.PAGE_ECO) && ui().has("tab:" + Theme.PAGE_SIG) && ui().has("tab:" + Theme.PAGE_F1_DYNO));
         // 3분 창(360점)을 직접 채워 최대/평균 글자로 확인하고, 시간이 오른쪽→왼쪽으로 흐르는지(새 점이 오른쪽 끝) 본다
         float[] trS = (float[]) getField(ui(), "f1TrSpd"), trR = (float[]) getField(ui(), "f1TrRpm");
         float[] trL = (float[]) getField(ui(), "f1TrLoad"), trT = (float[]) getField(ui(), "f1TrTq");
+        float[] trB = (float[]) getField(ui(), "f1TrBoost"), trF = (float[]) getField(ui(), "f1TrFlow"), trG = (float[]) getField(ui(), "f1TrRegen");
         for (int i = 0; i < trS.length; i++) {
             trS[i] = 10f + i * 0.2f; trR[i] = 1000f + i * 10f;
             trL[i] = 20f + 70f * (float) Math.abs(Math.sin(i * 0.05 + 0.3));
             trT[i] = 70f + 350f * (float) Math.abs(Math.sin(i * 0.035 + 0.6));
+            trB[i] = 0.2f + 1.2f * (float) Math.abs(Math.sin(i * 0.04));
+            trF[i] = i >= 340 ? 0f : 5f;
+            trG[i] = 0f;
         }
         setField(ui(), "f1TrN", trS.length);
         setField(ui(), "f1TrHead", 0);
         draw("t_f1_p2_trace_fill");
         ok("f1 trace stats max/avg speed", shows("최대 82") && shows("평균 46"));
         ok("f1 trace stats max/avg rpm", shows("최대 4590") && shows("평균 2795"));
-        ok("f1 trace header load and torque", shows("부하 ") && shows("토크 ") && !shows("부하 —") && !shows("토크 —") && trL.length == 360 && trT.length == 360);
+        ok("f1 trace header torque/boost not load", !shows("부하") && hasText("토크") && !shows("토크 —") && hasText("부스트") && trL.length == 360 && trT.length == 360 && trB.length == 360 && trF.length == 360);
+        ok("f1 trace summary and coach", shows("연료차단 10초") && shows("WOT ") && shows("정속 ") && shows("평균연비 ") && shows("지금 연료 차단"));
+        trG[359] = 1f; trF[359] = 5f; draw(null);
+        ok("f1 trace regen coach", shows("DPF 재생 중 — 연비 하락"));
         ok("f1 trace x flows right to left", Ui.f1TraceX(100f, 700f, 0) == 800f && Ui.f1TraceX(100f, 700f, 1) < Ui.f1TraceX(100f, 700f, 0));
         ok("f1 trace x oldest at left", Ui.f1TraceX(100f, 700f, Ui.F1_TR_N - 1) == 100f);
         ok("f1 trace window 360", Ui.F1_TR_N == 360 && trS.length == 360);
@@ -203,7 +210,7 @@ public final class ThemeShot {
         ok("f1 dyno page has axes", shows("마력 (PS)") && shows("토크 (Nm)") && shows("누적"));
         ok("f1 dyno no bottom bar", !shows("DYNOGRAPH") && !shows("엔진 부하"));
         ok("f1 dyno no line style words", !shows("실선") && !shows("점선"));
-        ok("f1 dyno page has rpm ticks 1000..4500", shows("1000") && shows("1500") && shows("3000") && shows("4500") && !shows("6000"));
+        ok("f1 dyno no data ticks stop at 4000", shows("1000") && shows("1500") && shows("3000") && shows("4000") && !shows("4250") && !shows("4500") && !shows("6000"));
         ok("f1 dyno no data yet shows dashes", shows("최대 마력 —") && shows("최대 토크 —"));
         // 버킷: 저·중부하(L2) 2000 rpm 590 Nm 2번은 아직 안 보이고(<3), 3번째에 보인다.
         // 고부하(WOT, L3) 4000 rpm 353 Nm(약 201 PS) 1번은 바로 보인다(오늘 2단 가속·4000 rpm 변속).
@@ -214,9 +221,9 @@ public final class ThemeShot {
         dy.add(2000, 60, 590, Ui.f1Hp(590, 2000), 5000, "D5");
         for (int i = 0; i < 3; i++) dy.add(3000, 60, 450, Ui.f1Hp(450, 3000), 7000 + i * 2000, "D5");
         dy.add(4000, 95, 353, Ui.f1Hp(353, 4000), 12000, "D5");
-        // 부하 3종을 한 화면에: L3(빨강) 2500, L2(초록) 2000·2500, L1(파랑) 1500·2000·2500 rpm 을 각 3적중
+        // 부하 4종을 한 화면에: L4(빨강) 2500, L3(주황) 2500, L2(초록) 2000·2500, L1(파랑) 1500·2000·2500 rpm 을 각 3적중
         float[][] more = {
-            {2500, 90, 500}, {2000, 60, 380}, {2500, 60, 420},
+            {2500, 95, 500}, {2500, 85, 480}, {2000, 60, 380}, {2500, 60, 420},
             {1500, 30, 250}, {2000, 30, 280}, {2500, 30, 300}
         };
         long bandT = 13000;
@@ -227,11 +234,11 @@ public final class ThemeShot {
         draw("t_f1_p3_dyno_fill");
         ok("f1 dyno max power", shows("최대 마력 201 PS @ 4000 rpm"));
         ok("f1 dyno max torque", shows("최대 토크 590 Nm @ 2000 rpm"));
-        ok("f1 dyno wot 1 hit visible", dy.visible(30, 2) && !dy.visible(1, 0));
+        ok("f1 dyno wot 1 hit visible", dy.visible(30, 3) && dy.visible(15, 2) && !dy.visible(1, 0));
         ok("f1 hp formula", Math.abs(Ui.f1Hp(450, 3000) - 192.2f) < 0.2f);
-        ok("f1 dyno buckets 36x3", dy.cells() == 108 && com.stinger.dashboard.core.Dyno.RPM_BANDS == 36 && com.stinger.dashboard.core.Dyno.LOAD_BANDS == 3);
-        ok("f1 dyno cell hits", dy.hits(30, 2) == 1 && dy.hits(10, 1) == 6 && dy.hits(20, 1) == 3 && dy.hits(15, 2) == 3 && dy.hits(5, 0) == 3 && dy.totalHits() == 25);
-        ok("f1 dyno load legend", hasText("부하량 :") && hasText("저") && hasText("중") && hasText("고") && !hasText("L1") && !hasText("L2") && !hasText("L3"));
+        ok("f1 dyno buckets 37x4", dy.cells() == 148 && com.stinger.dashboard.core.Dyno.RPM_BANDS == 37 && com.stinger.dashboard.core.Dyno.LOAD_BANDS == 4);
+        ok("f1 dyno cell hits", dy.hits(30, 3) == 1 && dy.hits(10, 1) == 6 && dy.hits(20, 1) == 3 && dy.hits(15, 3) == 3 && dy.hits(15, 2) == 3 && dy.hits(5, 0) == 3 && dy.totalHits() == 28);
+        ok("f1 dyno load legend", hasText("부하량 :") && hasText("저") && hasText("중") && hasText("고") && hasText("최고") && !hasText("L1") && !hasText("L2") && !hasText("L3") && !hasText("L4"));
         // 최대 마력은 왼쪽, 최대 토크는 오른쪽 정렬
         Canvas td = draw(null);
         Canvas.T mp = null, mt = null;
@@ -251,6 +258,11 @@ public final class ThemeShot {
         ok("f1 dyno kgf header/max", shows("토크 (kgf·m)") && shows("최대 토크 60.2 kgf·m @ 2000 rpm") && shows("마력 (PS)"));
         tap("dyno:kgf");
         ok("f1 dyno units back", shows("마력 (PS)") && shows("토크 (Nm)"));
+        // 4350 rpm 기록이 있으면 고RPM 밴드 4500으로 보고 x축도 4500까지 늘어난다.
+        dy.add(4350, 95, 250, Ui.f1Hp(250, 4350), 90000, "D5");
+        draw("t_f1_p3_dyno_high");
+        ok("f1 dyno high rpm 4350 shows up to 4500", shows("4250") && shows("4500") && !shows("4750"));
+        ok("f1 dyno high rpm bucket", dy.hits(com.stinger.dashboard.core.Dyno.rpmIndex(4500), 3) == 1 && dy.visible(com.stinger.dashboard.core.Dyno.rpmIndex(4500), 3));
         ok("f1 trace buffers small", Ui.F1_TR_N * 4 * 4 < 7000);
         // F1 버튼으로 다시 1번(게이지)로(3→1)
         tap("tab:" + Theme.PAGE_F1_DRIVE);

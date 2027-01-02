@@ -5,13 +5,14 @@
 
 - 패키지: `com.stinger.dashboard`
 - 런처 액티비티: `com.stinger.dashboard.MainActivity`
-- 현재 릴리스: **v3.5.7 (versionCode 53)** — [`dashboard.apk`](dashboard.apk)
-- APK SHA-256: `4BC2E84B6A66481FC4B25118748CCE8C7864FEF8EB71515ED57ED424C83FFA8F`
-- CoreTest: **1558 checks, 0 failed** (PC 계산 시험) — 응답 혼입·엿듣기·전체 CAN(0x316/0x329/0x492)·22xx 엿듣기 해독(2201A0 RPM·22ED29 황·22B002 전압/거리·22ED05 크랭크 토크·22ED03 촉매 온도 대체·22ED01/22E0F1 냉각수·22ED01 MAP/부스트·페달·22ED03 EGT·22E001 엔진오일 대체)·22ED01 d5 레일압·d7 공기량(rpm)·d18 연료량(rpm)·22ED94 d4/d5/d6 예비(v3.4.5)·d19 bv 제외·22ED05 d31 해석 보류(v3.4.6)·turbo 삭제·oil CAN 0x492 통일·UI 페이지 분류(v3.4.7)·멀티 테마(분석/F1/시계)·F1 가변 눈금·그래프(부스트·차압·배터리·공기량)(v3.4.8)·연료 시간 기준 필터·부스트 +2.0 bar·F1 차압 가변 눈금·ATMA 60초 재시도(v3.4.9)·`22ED05` d22 기어·원문 상한 뒤 `obd msg`(v3.4.10)·상세 로그 10분 제한(v3.4.11)·F1 1번 게이지+그래프 4개(BOOST·공기량·차압·배터리) 한 화면·추이(3분, 부하 fill·토크 선)·다이노(RPM 1000~4500·부하 3밴드 108셀 월 누적 CSV `dyno_YYYY-MM.csv`, hit≥3 표시, 부하 3종 저(파랑)/중(초록)/고(빨강) 동시 곡선, WOT(L3)는 1적중부터 표시·저중부하만 변속/급변 필터, 실선=마력·점선=토크, 상태바 없이 그래프 확대, 실시간 셀 흰 고리 반짝, 속도 2201A0 d[6] 우선(없으면 CAN), 주행·DPF 정보 2줄 라벨+큰 값, PS↔HP·Nm↔kgf·m 터치 전환, 2초 PID 박자로 log·drive·dyno 한꺼번에 저장) 3페이지 개편(v3.4.11)·공존 무송신(ATCFC0 필수·주기 무송신 엿보기·SNIFF 고정)·UI 강화(UiFx)·자동 화면(AutoShow)·출처 대체·연비 끊김 제외·하루 CSV·시동 중 OBD 미연결 60초 종료 시험 포함·v3.5.3 연료온도 타일·GEAR 2×2·DPF/주행정보 카드 통일·v3.5.4 ClusterTbt 거리/방향 보정·v3.5.5 접근 바 레벨·v3.5.6 퓨얼컷 표시·v3.5.7 타이어 카드(평균/편차) 시험
+- 현재 릴리스: **v3.5.8 (versionCode 54)** — [`dashboard.apk`](dashboard.apk)
+- APK SHA-256: `3F726DF5086421DAA39C67ECE2AA931D129FC28D29599FA6FD096E6991A59509`
+- CoreTest: **1581 checks, 0 failed** (PC 계산 시험) — 응답 혼입·엿듣기·전체 CAN(0x316/0x329/0x492)·22xx 엿듣기 해독(2201A0 RPM·22ED29 황·22B002 전압/거리·22ED05 크랭크 토크·22ED03 촉매 온도 대체·22ED01/22E0F1 냉각수·22ED01 MAP/부스트·페달·22ED03 EGT·22E001 엔진오일 대체)·22ED01 d5 레일압·d7 공기량(rpm)·d18 연료량(rpm)·22ED94 d4/d5/d6 예비(v3.4.5)·d19 bv 제외·22ED05 d31 해석 보류(v3.4.6)·turbo 삭제·oil CAN 0x492 통일·UI 페이지 분류(v3.4.7)·멀티 테마(분석/F1/시계)·F1 가변 눈금·그래프(부스트·차압·배터리·공기량)(v3.4.8)·연료 시간 기준 필터·부스트 +2.0 bar·F1 차압 가변 눈금·ATMA 60초 재시도(v3.4.9)·`22ED05` d22 기어·원문 상한 뒤 `obd msg`(v3.4.10)·상세 로그 10분 제한(v3.4.11)·F1 1번 게이지+그래프 4개(BOOST·공기량·차압·배터리) 한 화면·추이(3분, 부하 fill·토크 선)·다이노(RPM 1000~4500·부하 3밴드 108셀 월 누적 CSV `dyno_YYYY-MM.csv`, hit≥3 표시, 부하 3종 저(파랑)/중(초록)/고(빨강) 동시 곡선, WOT(L3)는 1적중부터 표시·저중부하만 변속/급변 필터, 실선=마력·점선=토크, 상태바 없이 그래프 확대, 실시간 셀 흰 고리 반짝, 속도 2201A0 d[6] 우선(없으면 CAN), 주행·DPF 정보 2줄 라벨+큰 값, PS↔HP·Nm↔kgf·m 터치 전환, 2초 PID 박자로 log·drive·dyno 한꺼번에 저장) 3페이지 개편(v3.4.11)·공존 무송신(ATCFC0 필수·주기 무송신 엿보기·SNIFF 고정)·UI 강화(UiFx)·자동 화면(AutoShow)·출처 대체·연비 끊김 제외·하루 CSV·시동 중 OBD 미연결 60초 종료 시험 포함·v3.5.3 연료온도 타일·GEAR 2×2·DPF/주행정보 카드 통일·v3.5.4 ClusterTbt 거리/방향 보정·v3.5.5 접근 바 레벨·v3.5.6 퓨얼컷 표시·v3.5.7 타이어 카드(평균/편차) 시험·v3.5.8 HUD 목적지/닫기 조건·한 번 탭 카플레이 복귀·다이노 37×4(148셀)·3분 추이 3단 개편 시험
 - 로그 재생 시험: 실제 `sig_*.csv` 22개 **511 checks, 0 failed** (`app/replay.ps1`; 12-30 v3.4.3 공존 세션 + 01-01 `sig_20270101.csv` 포함)
-- 테마·화면 렌더 시험(`ThemeShot`): **224 checks, 0 failed, 0 layout problems**
+- 테마·화면 렌더 시험(`ThemeShot`): **229 checks, 0 failed, 0 layout problems**
 - HW301 CarPlay HUD·클러스터 TBT 브리지(v3.4.12~v3.5.2): UDP 38888 `STG1` 경로 안내 HUD(오버레이·`hud.log`), 거리 단위 보완, F1 드라이브 모드 0~8 매핑 수정(9~15 유지)
 - F1·클러스터 TBT 보정(v3.5.3~v3.5.7): 연료온도 타일(항목 53개·CSV 61열), GEAR 박스 2×2(부하량·마력·순간분사량·순간 토크), DPF/주행정보 카드 통일, 퓨얼컷 표시, 타이어 카드 평균/편차, `ClusterTbt` 거리 파싱·방향각 코드·접근 바 레벨(일반 350m·고속도로 1050m)
+- HUD·F1 개편(v3.5.6~v3.5.8): HUD 목적지명 미전송(`F4 00 00` 클리어)·목적지 있을 때만 표시·목적지별 닫기 기억·한 번 탭 카플레이 복귀(`REORDER_TASKS`), 다이노 37 RPM 밴드×4 부하 밴드=148셀(고RPM 4250~5500 250 rpm, L1~L4 저/중/고/최고), 3분 추이 3단(속도+1분 평균연비 / 이벤트 띠 / RPM+토크·부스트)
 
 ## ⚠️ 내비 단독 OBD / P-CAN 한계와 MICOM 분석 (2026-12-29)
 
@@ -201,6 +202,14 @@ ADB가 켜진 개발 모드에서는 `adb install -r dashboard.apk`로도 설치
   [`app/assets/NOTICE.txt`](app/assets/NOTICE.txt)와 루트 [`../NOTICE.md`](../NOTICE.md)에 있습니다.
 - Stinger 2.2 디젤 UDS/DID 정의 일부는 **OBDb/Kia-Stinger** (CC BY-SA 4.0, https://github.com/OBDb/Kia-Stinger), 부스트 MAP·냉각수 후보 자리 확인에는 OBDb Kia K5 signalset(CC BY-SA 4.0)을 참고했습니다.
 
+
+## v3.5.6~v3.5.8 요약 (versionCode 52~54, 2027-01-02)
+
+- **v3.5.6~v3.5.7 HUD 표시 조건·목적지 텍스트 정리**: 클러스터 목적지명(`F4` + UTF-16LE)을 보내지 않고 안내 시작/종료 시 `F4 00 00` 클리어만 전송. 대시보드 HUD 위젯은 `Hud.Snap.destination`이 비어 있으면 표시하지 않는다. 두 번 탭 닫기는 목적지별로 기억해 같은 목적지의 다음 회전/도로 변경에는 다시 뜨지 않고, 다른 목적지 검색·경로 3초 이상 종료 뒤 새 안내에 다시 표시. 대시보드로 돌아오면(닫지 않은 경우) 다시 표시.
+- **v3.5.8 HUD 한 번 탭 → 카플레이 복귀** (code 54): 320ms 안에 두 번째 탭이 없으면 실행 중인 카플레이 작업(`carplay` 포함 activity 또는 `com.lge.auto.app/`)을 `moveTaskToFront`로 앞으로 가져오고, 없으면 `com.lge.auto.app` 런치 인텐트로 실행(`REORDER_TASKS` 권한 추가). 두 번 탭은 기존대로 목적지 안내 닫기, 드래그는 이동.
+- **v3.5.8 F1 3번(다이노)**: 4000 rpm 이하 100 rpm 31칸(1000~4000) + 4000 초과 250 rpm 6칸(4250~5500) = 37 RPM 밴드, 부하 4밴드(L1 0~50 미만·L2 50~80 미만·L3 80~90 미만·L4 90~100) = 148셀(CSV 148줄). L1/L2는 `hit_count>=3`·변속/급변 필터, L3/L4(부하 80% 이상)는 `hit_count>=1`·필터 면제(`Dyno.highLoad`). 색 파랑/초록/주황/빨강, 범례 `저·중·고·최고`. x축은 4250 이상 데이터가 있을 때만 고RPM 밴드까지 확장(`Ui.dynoXMax`/`Ui.dynoX`). 예전 108줄/111줄 CSV는 고RPM 밴드를 합치고 예전 L3(80~100)를 새 L4로 합쳐 읽음.
+- **v3.5.8 F1 2번(3분 추이)**: 부하 그래프를 빼고 세로 3단(위=속도 시안 막대+1분 구간 평균연비 초록 선·현재 1분 평균 가로선, 가운데=이벤트 정보 띠(연료차단 초록/WOT 빨강/DPF 재생 부드러운 빨강, 범례), 아래=RPM 앰버 막대+부스트 흰 선+토크 보라 선). 막대는 2px 막대+1px 간격 220칸 고정, 헤더 3행(현재 값 / 최대·평균 / 3분 요약·코칭).
+- **검증**(2027-01-02 재실행, 빌드 안 함): CoreTest **1581 checks, 0 failed**, 로그 재생 **511 checks, 0 failed**(22개 파일), ThemeShot **229 checks, 0 failed, 0 layout problems**. 버전 versionCode 54 / versionName 3.5.8, APK **210,233 bytes**, SHA-256 `3F726DF5086421DAA39C67ECE2AA931D129FC28D29599FA6FD096E6991A59509` (MD5 `5AFAA0DBF7CF04EF2CDED48CA7BC8EF6`). 같은 소스 임시 빌드로 `classes.dex`·`AndroidManifest.xml`·`resources.arsc`·ZIP 엔트리 일치 확인. 상세는 [`docs/CHANGELOG.md`](docs/CHANGELOG.md) v3.5.6~v3.5.8 절.
 
 ## v3.5.3~v3.5.7 요약 (versionCode 49~53, 2027-01-01~02)
 
